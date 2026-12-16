@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="questions.js"></script>
   <style>
     :root {
@@ -642,13 +643,13 @@
 
         <div class="toolbar">
           <button class="btn btn-primary" id="btnUpload">＋ Tải file lên</button>
-          <input type="file" id="fileInput" accept=".docx,.pdf,.txt,.md,.json" multiple class="hidden" />
+          <input type="file" id="fileInput" accept=".docx,.pdf,.xlsx,.xls,.csv,.txt,.md,.html,.htm,.json,.png,.jpg,.jpeg,.webp" multiple class="hidden" />
         </div>
 
         <div class="drop-area" id="dropArea">
           <div id="deckList"></div>
           <p id="emptyHint" class="hidden" style="text-align:center; color:var(--muted); font-size:0.9rem; padding:16px 0;">
-            Kéo thả file Word (.docx), PDF, TXT hoặc JSON vào đây để bắt đầu.
+            Kéo thả file Word (.docx), PDF, Excel (.xlsx/.csv), Ảnh (.png/.jpg), TXT, HTML hoặc JSON vào đây.
           </p>
         </div>
 
@@ -1186,6 +1187,24 @@
         else if (fn === OPS.rectangle) {
           const [x,y,w,h] = args, p1 = applyMat(ctm,x,y), p2 = applyMat(ctm,x+w,y+h);
           path.push({ x1: Math.min(p1[0],p2[0]), y1: Math.min(p1[1],p2[1]), x2: Math.max(p1[0],p2[0]), y2: Math.max(p1[1],p2[1]) });
+        } else if (fn === OPS.constructPath) {
+          const [subOps, coords] = args;
+          let idx = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, hasPts = false;
+          for (const op of subOps) {
+            if (op === OPS.moveTo || op === OPS.lineTo) {
+              const p = applyMat(ctm, coords[idx], coords[idx + 1]);
+              minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+              minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+              idx += 2; hasPts = true;
+            } else if (op === OPS.rectangle) {
+              const p1 = applyMat(ctm, coords[idx], coords[idx + 1]);
+              const p2 = applyMat(ctm, coords[idx] + coords[idx + 2], coords[idx + 1] + coords[idx + 3]);
+              path.push({ x1: Math.min(p1[0],p2[0]), y1: Math.min(p1[1],p2[1]), x2: Math.max(p1[0],p2[0]), y2: Math.max(p1[1],p2[1]) });
+              idx += 4;
+            } else if (op === OPS.curveTo) idx += 6;
+            else if (op === OPS.curveTo2 || op === OPS.curveTo3) idx += 4;
+          }
+          if (hasPts && isFinite(minX)) path.push({ x1: minX, y1: minY, x2: maxX, y2: maxY });
         } else if (fn === OPS.fill || fn === OPS.eoFill || fn === OPS.fillStroke || fn === OPS.eoFillStroke) {
           if (fc[0] > 0.8 && fc[1] > 0.75 && fc[2] < 0.35) rects.push(...path);
           path = [];
@@ -1224,6 +1243,61 @@
       return buildQuestionsFromLines(allLines);
     }
 
+    async function loadTesseract() {
+      if (window.Tesseract) return window.Tesseract;
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Không tải được thư viện OCR'));
+        document.head.appendChild(s);
+      });
+      return window.Tesseract;
+    }
+
+    async function parseImageFile(file) {
+      $('parseStatus').textContent = `Đang quét OCR ảnh ${file.name} (lần đầu tải ngôn ngữ tiếng Việt)...`;
+      const Tesseract = await loadTesseract();
+      const res = await Tesseract.recognize(file, 'vie+eng', {
+        logger: (m) => {
+          if (m.status === 'recognizing text') {
+            $('parseStatus').textContent = `Đang quét OCR ${file.name}: ${Math.round((m.progress || 0) * 100)}%`;
+          }
+        }
+      });
+      const lines = (res.data.text || '').split(/\r?\n/).map(t => ({ text: t.trim(), marked: /^\*/.test(t.trim()) }));
+      return buildQuestionsFromLines(lines);
+    }
+
+    async function parseExcelFile(file) {
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      const questions = [];
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i].map(c => String(c ?? '').trim());
+        if (r.filter(Boolean).length < 3) continue;
+        // Skip header row
+        if (i === 0 && /câu\s*hỏi|question|nội\s*dung/i.test(r[0] + ' ' + r[1])) continue;
+        const offset = /^\d+$/.test(r[0]) ? 1 : 0;
+        const qText = r[offset];
+        const opts = [r[offset + 1], r[offset + 2], r[offset + 3], r[offset + 4]].filter(Boolean);
+        if (!qText || opts.length < 2) continue;
+        const ansRaw = (r[offset + 5] || '').trim().toUpperCase();
+        let ans = -1;
+        if (/^[A-D]$/.test(ansRaw)) ans = ansRaw.charCodeAt(0) - 65;
+        else if (/^[1-4]$/.test(ansRaw)) ans = parseInt(ansRaw, 10) - 1;
+        questions.push({ id: offset ? parseInt(r[0], 10) : questions.length + 1, question: qText, options: opts, answer: ans });
+      }
+      return questions;
+    }
+
+    async function parseHtmlFile(file) {
+      const doc = new DOMParser().parseFromString(await file.text(), 'text/html');
+      const raw = (doc.body ? doc.body.innerText : doc.documentElement.textContent) || '';
+      return buildQuestionsFromLines(raw.split(/\r?\n/).map(t => ({ text: t.trim(), marked: /^\*/.test(t.trim()) })));
+    }
+
     async function handleFiles(fileList) {
       const files = Array.from(fileList);
       if (!files.length) return;
@@ -1236,6 +1310,9 @@
           if (low.endsWith('.json')) qs = JSON.parse(await file.text());
           else if (low.endsWith('.docx')) qs = await parseDocxFile(file);
           else if (low.endsWith('.pdf')) qs = await parsePdfFile(file);
+          else if (low.endsWith('.xlsx') || low.endsWith('.xls') || low.endsWith('.csv')) qs = await parseExcelFile(file);
+          else if (low.endsWith('.html') || low.endsWith('.htm')) qs = await parseHtmlFile(file);
+          else if (/\.(png|jpe?g|webp)$/.test(low)) qs = await parseImageFile(file);
           else if (low.endsWith('.txt') || low.endsWith('.md')) {
             qs = buildQuestionsFromLines((await file.text()).split(/\r?\n/).map(t => ({ text: t.trim(), marked: /^\*/.test(t.trim()) })));
           } else { alert(`Chưa hỗ trợ định dạng: ${file.name}`); continue; }
@@ -1249,6 +1326,8 @@
               range: '',
               preloaded: false
             });
+          } else {
+            alert(`Không tìm thấy câu hỏi nào trong file ${file.name}.`);
           }
         } catch (err) {
           alert(`Lỗi đọc ${file.name}: ${err.message}`);
