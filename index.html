@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Studio — Tạo Quiz từ mọi file</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="questions.js"></script>
+  <style>
+    :root {
+      --bg: #090d16;
+      --bg-glow: radial-gradient(900px 420px at 50% -120px, rgba(56, 189, 248, 0.16), transparent 70%);
+      --surface: rgba(18, 25, 40, 0.85);
+      --surface-solid: #121928;
+      --surface-2: #1c263b;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-2: #6366f1;
+      --primary-grad: linear-gradient(135deg, #38bdf8 0%, #6366f1 100%);
+      --success: #22c55e;
+      --success-bg: rgba(34, 197, 94, 0.14);
+      --danger: #f43f5e;
+      --danger-bg: rgba(244, 63, 94, 0.14);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --radius: 18px;
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-glow: radial-gradient(900px 420px at 50% -120px, rgba(56, 189, 248, 0.2), transparent 70%);
+      --surface: rgba(255, 255, 255, 0.92);
+      --surface-solid: #ffffff;
+      --surface-2: #f8fafc;
+      --border: rgba(15, 23, 42, 0.1);
+      --border-strong: rgba(15, 23, 42, 0.2);
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0284c7;
+      --primary-2: #4f46e5;
+      --primary-grad: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+      --success: #16a34a;
+      --success-bg: rgba(22, 163, 74, 0.12);
+      --danger: #e11d48;
+      --danger-bg: rgba(225, 29, 72, 0.1);
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      background-image: var(--bg-glow);
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 16px 72px;
+    }
+
+    /* HEADER */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--primary-grad);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 1.05rem;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.35);
+    }
+
+    .brand h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand small {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .pill.accent {
+      color: var(--primary);
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .icon-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* CARDS */
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+      animation: fadeUp 0.25s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* DECKS */
+    .deck-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .deck-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: all 0.18s ease;
+    }
+
+    .deck-chip:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .deck-chip.active {
+      border-color: transparent;
+      background: var(--primary-grad);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.28);
+    }
+
+    .deck-del {
+      background: rgba(0, 0, 0, 0.18);
+      border: none;
+      color: inherit;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: grid;
+      place-items: center;
+    }
+    .deck-del:hover { background: var(--danger); color: #fff; }
+
+    /* DROPZONE */
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: 16px;
+      padding: 30px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: var(--surface-2);
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: rgba(56, 189, 248, 0.08);
+      transform: translateY(-1px);
+    }
+
+    .drop-icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 12px;
+      border-radius: 14px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+    }
+
+    .dropzone h2 { font-size: 1.02rem; font-weight: 700; margin-bottom: 6px; }
+    .dropzone p { color: var(--muted); font-size: 0.86rem; max-width: 560px; margin: 0 auto; }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--primary-grad);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.28);
+    }
+
+    .btn-outline {
+      background: transparent;
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    .btn-outline:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+
+    .btn-danger-outline {
+      background: var(--danger-bg);
+      border-color: rgba(244, 63, 94, 0.35);
+      color: var(--danger);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .btn-sm { padding: 7px 13px; font-size: 0.84rem; border-radius: 10px; }
+
+    /* FORM */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    input[type="number"], input[type="text"], select {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input:focus, select:focus { border-color: var(--primary); }
+
+    .checkbox-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-top: 16px;
+    }
+
+    .checkbox-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* PROGRESS */
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 14px 0 18px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary-grad);
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* QUIZ */
+    .question-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .question-text {
+      font-size: 1.18rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .option {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 15px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: left;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.96rem;
+      width: 100%;
+    }
+
+    .option:hover:not(.locked) {
+      border-color: var(--primary);
+      background: rgba(56, 189, 248, 0.08);
+      transform: translateX(3px);
+    }
+
+    .option.selected { border-color: var(--primary); background: rgba(56, 189, 248, 0.14); }
+    .option.correct { border-color: var(--success); background: var(--success-bg); }
+    .option.wrong { border-color: var(--danger); background: var(--danger-bg); }
+
+    .opt-key {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+    }
+
+    .option.correct .opt-key { background: var(--success); border-color: var(--success); color: #fff; }
+    .option.wrong .opt-key { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .option.selected:not(.correct):not(.wrong) .opt-key { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .nav-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    /* NAVIGATOR GRID */
+    .q-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+      gap: 6px;
+      max-height: 210px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .q-dot {
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .q-dot:hover { border-color: var(--primary); color: var(--primary); }
+    .q-dot.current { border-color: var(--primary); color: var(--primary); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25); }
+    .q-dot.answered { background: rgba(56, 189, 248, 0.18); color: var(--text); }
+    .q-dot.correct { background: var(--success-bg); border-color: var(--success); color: var(--success); }
+    .q-dot.wrong { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
+
+    /* RESULT */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+      margin: 18px 0 24px;
+    }
+
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+    }
+
+    .stat-box .val { font-size: 1.85rem; font-weight: 800; letter-spacing: -0.02em; }
+    .stat-box .lbl { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+
+    .review-item {
+      padding: 16px;
+      margin-bottom: 12px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .hint { font-size: 0.83rem; color: var(--muted); margin-top: 8px; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 600px) {
+      .card { padding: 18px; }
+      .question-text { font-size: 1.05rem; }
+      .option { padding: 13px 14px; font-size: 0.92rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">Q</div>
+        <div>
+          <h1>Quiz Studio</h1>
+          <small>Tạo & ôn thi trắc nghiệm từ mọi file</small>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="pill accent" id="bankBadge">Chưa có dữ liệu</span>
+        <button class="btn btn-outline btn-sm hidden" id="btnHome">Bộ đề</button>
+        <button class="icon-btn" id="btnTheme" title="Đổi giao diện Sáng / Tối">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- SCREEN 1: DECKS, UPLOAD & SETUP -->
+    <section id="setupScreen">
+      <!-- DECK MANAGER -->
+      <div class="card">
+        <div class="card-title">
+          <span>Bộ đề của bạn</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" id="btnExportDocx">Xuất Word (.docx)</button>
+            <button class="btn btn-outline btn-sm" id="btnExportPdf">Xuất PDF (.pdf)</button>
+            <button class="btn btn-outline btn-sm" id="btnExportTxt">Xuất Text (.txt)</button>
+            <button class="btn btn-outline btn-sm" id="btnExportJson">Xuất JSON</button>
+          </div>
+        </div>
+        <div class="deck-list" id="deckList"></div>
+
+        <!-- UPLOADER -->
+        <div class="dropzone" id="dropzone">
+          <div class="drop-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <h2>Kéo thả file Word (.docx), PDF (.pdf), Text (.txt/.md) hoặc .json</h2>
+          <p>Tự động nhận diện đáp án bằng <strong>tô vàng, in đậm, gạch chân, chữ màu, dấu * hoặc "Đáp án: A"</strong>.</p>
+          <input type="file" id="fileInput" accept=".docx,.pdf,.txt,.md,.json" multiple class="hidden" />
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            Cách nạp file mới
+            <select id="importMode">
+              <option value="new">Tạo bộ đề mới từ file tải lên</option>
+              <option value="merge">Gộp thêm câu vào bộ đề đang chọn</option>
+            </select>
+          </label>
+          <label class="field">
+            Tên bộ đề mới (tùy chọn)
+            <input type="text" id="newDeckName" placeholder="VD: Kinh tế chính trị, Tư tưởng HCM..." />
+          </label>
+        </div>
+
+        <div id="parseStatus" class="hidden" style="margin-top:14px;">
+          <div style="display:flex; justify-content:space-between; font-size:0.86rem;">
+            <span id="parseText">Đang đọc file...</span>
+            <span id="parsePct">0%</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" id="parseFill"></div></div>
+        </div>
+      </div>
+
+      <!-- QUIZ CONFIG -->
+      <div class="card hidden" id="configCard">
+        <div class="card-title">
+          <span id="activeDeckTitle">Cấu hình bài làm</span>
+          <span class="pill" id="bankSummary"></span>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            Từ câu thứ
+            <input type="number" id="fromNum" min="1" value="1" />
+          </label>
+          <label class="field">
+            Đến câu thứ
+            <input type="number" id="toNum" min="1" value="100" />
+          </label>
+          <label class="field">
+            Số lượng câu muốn làm
+            <select id="limitCount">
+              <option value="all">Tất cả trong khoảng</option>
+              <option value="20">20 câu</option>
+              <option value="40">40 câu</option>
+              <option value="50" selected>50 câu</option>
+              <option value="100">100 câu</option>
+            </select>
+          </label>
+          <label class="field">
+            Chế độ làm bài
+            <select id="quizMode">
+              <option value="practice">Ôn tập (hiện đáp án ngay)</option>
+              <option value="exam">Thi thử (nộp bài mới chấm)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="checkbox-row">
+          <label><input type="checkbox" id="shuffleQ" checked /> Trộn thứ tự câu hỏi</label>
+          <label><input type="checkbox" id="shuffleOpt" checked /> Trộn đáp án A/B/C/D</label>
+        </div>
+
+        <div style="margin-top:22px; display:flex; gap:12px; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btnStart">Bắt đầu làm bài</button>
+          <button class="btn btn-danger-outline hidden" id="btnPracticeWrong">Làm lại các câu đã sai (0)</button>
+        </div>
+      </div>
+
+      <!-- WRONG QUESTIONS BANK -->
+      <div class="card hidden" id="wrongBankCard">
+        <div class="card-title">
+          <span style="color:var(--danger);" id="wrongBankTitle">Những câu bạn đã sai (0)</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="btnRetryWrongBank">Làm lại ngay</button>
+            <button class="btn btn-outline btn-sm" id="btnExportWrongWord">Xuất Word câu sai</button>
+            <button class="btn btn-outline btn-sm" id="btnToggleWrongList">Xem danh sách</button>
+            <button class="btn btn-outline btn-sm" id="btnClearWrongBank">Xóa danh sách</button>
+          </div>
+        </div>
+        <p class="hint">Các câu bạn trả lời sai sẽ tự động lưu tại đây. Khi bạn làm đúng lại câu đó, hệ thống sẽ tự gỡ khỏi danh sách.</p>
+        <div id="wrongBankList" class="hidden" style="margin-top:14px; max-height:360px; overflow-y:auto;"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: QUIZ -->
+    <section id="quizScreen" class="hidden">
+      <div class="card">
+        <div class="question-meta">
+          <span class="pill accent" id="qProgress">Câu 1 / 50</span>
+          <span class="pill" id="qScore">Đúng: 0</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="quizFill"></div></div>
+        <div class="question-text" id="qText"></div>
+        <div class="options" id="optionsBox"></div>
+
+        <div class="nav-actions">
+          <button class="btn btn-outline" id="btnPrev">← Câu trước</button>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-success" id="btnFinish">Nộp bài</button>
+            <button class="btn btn-primary" id="btnNext">Câu tiếp →</button>
+          </div>
+        </div>
+        <p class="hint">Phím tắt: A/B/C/D (hoặc 1/2/3/4) để chọn đáp án • Mũi tên ← / → để chuyển câu.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="font-size:0.92rem; margin-bottom:10px;">
+          <span>Danh sách câu hỏi</span>
+        </div>
+        <div class="q-grid" id="qGrid"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: RESULT -->
+    <section id="resultScreen" class="hidden">
+      <div class="card">
+        <div class="card-title">
+          <span style="font-size:1.25rem;">Kết quả bài làm</span>
+        </div>
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="val" id="resScore" style="color:var(--primary)">0/0</div>
+            <div class="lbl">Số câu đúng</div>
+          </div>
+          <div class="stat-box">
+            <div class="val" id="resPct" style="color:var(--success)">0%</div>
+            <div class="lbl">Tỷ lệ chính xác</div>
+          </div>
+          <div class="stat-box">
+            <div class="val" id="resWrong" style="color:var(--danger)">0</div>
+            <div class="lbl">Số câu sai / bỏ trống</div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:22px;">
+          <button class="btn btn-primary" id="btnRetryWrong">Làm lại các câu sai</button>
+          <button class="btn btn-outline" id="btnBackSetup">Chọn đề khác</button>
+        </div>
+
+        <div id="reviewList"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const STORAGE_KEY = 'quiz_studio_decks_v2';
+    const WRONG_KEY = 'quiz_studio_wrong_v1';
+    const THEME_KEY = 'quiz_studio_theme_v1';
+    let decks = [];
+    let wrongMap = {};
+    let activeDeckId = null;
+    let activeQuiz = [];
+    let currentIndex = 0;
+    let mode = 'practice';
+
+    const $ = (id) => document.getElementById(id);
+
+    // ---- THEME ----
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY) || 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+    }
+    $('btnTheme').onclick = () => {
+      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+      const next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem(THEME_KEY, next);
+    };
+
+    // ---- WRONG QUESTIONS BANK ----
+    function loadWrongMap() {
+      try { wrongMap = JSON.parse(localStorage.getItem(WRONG_KEY) || '{}') || {}; } catch (e) { wrongMap = {}; }
+    }
+    function saveWrongMap() {
+      try { localStorage.setItem(WRONG_KEY, JSON.stringify(wrongMap)); } catch (e) {}
+    }
+    function getWrongIds(deckId) {
+      return Array.isArray(wrongMap[deckId]) ? wrongMap[deckId] : [];
+    }
+    function recordAnswerResult(qId, isCorrect) {
+      if (!activeDeckId) return;
+      const set = new Set(getWrongIds(activeDeckId));
+      if (isCorrect) set.delete(qId);
+      else set.add(qId);
+      wrongMap[activeDeckId] = Array.from(set);
+      saveWrongMap();
+    }
+    function renderWrongBank() {
+      const deck = getActiveDeck();
+      if (!deck) {
+        $('wrongBankCard').classList.add('hidden');
+        $('btnPracticeWrong').classList.add('hidden');
+        return;
+      }
+      const wrongIds = new Set(getWrongIds(deck.id));
+      const wrongQs = deck.questions.filter(q => wrongIds.has(q.id));
+      const count = wrongQs.length;
+
+      if (count === 0) {
+        $('wrongBankCard').classList.add('hidden');
+        $('btnPracticeWrong').classList.add('hidden');
+        return;
+      }
+
+      $('wrongBankCard').classList.remove('hidden');
+      $('btnPracticeWrong').classList.remove('hidden');
+      $('btnPracticeWrong').textContent = `Làm lại các câu đã sai (${count})`;
+      $('wrongBankTitle').textContent = `Những câu bạn đã sai (${count} câu)`;
+
+      const letters = ['A', 'B', 'C', 'D'];
+      $('wrongBankList').innerHTML = wrongQs.map(q => `
+        <div class="review-item">
+          <div style="font-weight:700; margin-bottom:6px;">Câu ${q.id}. ${q.question}</div>
+          <div style="color:var(--success); font-size:0.9rem; font-weight:600;">Đáp án đúng: ${q.answer >= 0 ? letters[q.answer] + '. ' + q.options[q.answer] : 'Chưa có đáp án'}</div>
+        </div>
+      `).join('');
+    }
+
+    // ---- DECKS ----
+    function getActiveDeck() {
+      return decks.find(d => d.id === activeDeckId) || null;
+    }
+
+    function saveDecks() {
+      try {
+        const toSave = decks.filter(d => !d.preloaded);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      } catch (e) { console.warn('Storage full:', e); }
+    }
+
+    function initDecks() {
+      initTheme();
+      loadWrongMap();
+      decks = [];
+      if (Array.isArray(window.PRELOADED_QUESTIONS) && window.PRELOADED_QUESTIONS.length > 0) {
+        decks.push({
+          id: 'default-triet-hoc',
+          name: 'Triết học Mác – Lênin (Phần 2)',
+          questions: window.PRELOADED_QUESTIONS,
+          preloaded: true
+        });
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (Array.isArray(saved)) decks.push(...saved);
+        }
+      } catch (e) {}
+
+      if (decks.length > 0) selectDeck(decks[0].id);
+      else renderDecks();
+    }
+
+    function selectDeck(id) {
+      activeDeckId = id;
+      renderDecks();
+      const deck = getActiveDeck();
+      if (!deck) {
+        $('configCard').classList.add('hidden');
+        $('bankBadge').textContent = 'Chưa có dữ liệu';
+        renderWrongBank();
+        return;
+      }
+      const qs = deck.questions;
+      const withAns = qs.filter(q => q.answer >= 0).length;
+      $('bankBadge').textContent = `${deck.name} • ${qs.length} câu`;
+      $('activeDeckTitle').textContent = deck.name;
+      $('bankSummary').textContent = `${qs.length} câu (${withAns} có đáp án)`;
+      $('fromNum').max = qs.length;
+      $('toNum').max = qs.length;
+      $('fromNum').value = 1;
+      $('toNum').value = qs.length;
+      $('configCard').classList.remove('hidden');
+      renderWrongBank();
+    }
+
+    function renderDecks() {
+      const list = $('deckList');
+      list.innerHTML = '';
+      if (decks.length === 0) {
+        list.innerHTML = '<span class="hint">Chưa có bộ đề nào. Hãy kéo thả file vào khung bên dưới để tạo quiz ngay!</span>';
+        return;
+      }
+      decks.forEach(d => {
+        const chip = document.createElement('div');
+        chip.className = 'deck-chip' + (d.id === activeDeckId ? ' active' : '');
+        chip.innerHTML = `<span>${d.name} (${d.questions.length})</span>`;
+        chip.onclick = () => selectDeck(d.id);
+        if (!d.preloaded) {
+          const del = document.createElement('button');
+          del.className = 'deck-del';
+          del.title = 'Xóa bộ đề';
+          del.textContent = '×';
+          del.onclick = (e) => {
+            e.stopPropagation();
+            decks = decks.filter(x => x.id !== d.id);
+            saveDecks();
+            selectDeck(decks[0]?.id || null);
+          };
+          chip.appendChild(del);
+        }
+        list.appendChild(chip);
+      });
+    }
+
+    // ---- UNIVERSAL QUESTION BUILDER ----
+    function buildQuestionsFromLines(lines) {
+      const questions = [];
+      let cur = null;
+      let curOpt = -1;
+      const qRegex = /^(?:Câu|Question|Q)?\s*(\d+)\s*[:.)]\s*(.+)$/i;
+      const optRegex = /^(\*)?\s*([A-D])\s*[.):]\s*(.*)$/;
+      const ansLineRegex = /^(?:Đáp\s*án|Answer|Key|Chọn)\s*[:.-]?\s*([A-D])\b/i;
+
+      for (const line of lines) {
+        const text = line.text.trim();
+        if (!text) continue;
+
+        const ansMatch = text.match(ansLineRegex);
+        if (ansMatch && cur) {
+          cur.answer = ansMatch[1].toUpperCase().charCodeAt(0) - 65;
+          continue;
+        }
+
+        const optMatch = text.match(optRegex);
+        if (optMatch && cur) {
+          const hasStar = Boolean(optMatch[1]);
+          const letterIdx = optMatch[2].charCodeAt(0) - 65;
+          while (cur.options.length <= letterIdx) cur.options.push('');
+          curOpt = letterIdx;
+          cur.options[letterIdx] = optMatch[3].replace(/^\*\s*/, '').trim();
+          if (line.marked || hasStar) cur.answer = letterIdx;
+          continue;
+        }
+
+        const qMatch = text.match(qRegex);
+        if (qMatch && (cur === null || cur.options.length >= 2 || /^Câu\s+\d+/i.test(text))) {
+          if (cur && cur.options.length >= 2) questions.push(cur);
+          cur = { id: parseInt(qMatch[1], 10), question: qMatch[2].trim(), options: [], answer: -1 };
+          curOpt = -1;
+          continue;
+        }
+
+        if (!cur) continue;
+        if (curOpt >= 0) {
+          cur.options[curOpt] = (cur.options[curOpt] + ' ' + text).trim();
+          if (line.marked && cur.answer === -1) cur.answer = curOpt;
+        } else {
+          cur.question = (cur.question + ' ' + text).trim();
+        }
+      }
+      if (cur && cur.options.length >= 2) questions.push(cur);
+
+      return questions.map((q, idx) => ({
+        id: q.id || idx + 1,
+        question: q.question.replace(/\s+/g, ' ').trim(),
+        options: q.options.map(o => (o || '').replace(/\s+/g, ' ').trim()),
+        answer: q.answer
+      }));
+    }
+
+    // ---- DOCX PARSER ----
+    async function parseDocxFile(file) {
+      const buf = await file.arrayBuffer();
+      const zip = await JSZip.loadAsync(buf);
+      const xmlText = await zip.file('word/document.xml').async('string');
+      const parser = new DOMParser();
+      const xml = parser.parseFromString(xmlText, 'application/xml');
+      const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      const paragraphs = xml.getElementsByTagNameNS(W_NS, 'p');
+      const rawLines = [];
+
+      for (let i = 0; i < paragraphs.length; i++) {
+        const p = paragraphs[i];
+        const runs = p.getElementsByTagNameNS(W_NS, 'r');
+        let curText = '', hlC = 0, boldC = 0, ulC = 0, colC = 0;
+
+        const flush = () => {
+          const clean = curText.replace(/\s+/g, ' ').trim();
+          if (clean) {
+            const len = Math.max(clean.length, 1);
+            rawLines.push({ text: clean, hl: hlC / len > 0.25, bold: boldC / len > 0.5, ul: ulC / len > 0.4, col: colC / len > 0.4 });
+          }
+          curText = ''; hlC = boldC = ulC = colC = 0;
+        };
+
+        for (let j = 0; j < runs.length; j++) {
+          const r = runs[j];
+          let isHl = false, isBold = false, isUl = false, isCol = false;
+          const rPr = r.getElementsByTagNameNS(W_NS, 'rPr')[0];
+          if (rPr) {
+            const hlNode = rPr.getElementsByTagNameNS(W_NS, 'highlight')[0];
+            if (hlNode) {
+              const v = (hlNode.getAttributeNS(W_NS, 'val') || hlNode.getAttribute('w:val') || '').toLowerCase();
+              if (v && v !== 'none') isHl = true;
+            }
+            const shdNode = rPr.getElementsByTagNameNS(W_NS, 'shd')[0];
+            if (shdNode) {
+              const fill = (shdNode.getAttributeNS(W_NS, 'fill') || shdNode.getAttribute('w:fill') || '').toUpperCase();
+              if (fill && fill !== 'AUTO' && fill !== 'FFFFFF' && fill !== '000000') isHl = true;
+            }
+            const bNode = rPr.getElementsByTagNameNS(W_NS, 'b')[0];
+            if (bNode) {
+              const v = (bNode.getAttributeNS(W_NS, 'val') || bNode.getAttribute('w:val') || '1').toLowerCase();
+              if (v !== '0' && v !== 'false' && v !== 'none') isBold = true;
+            }
+            const uNode = rPr.getElementsByTagNameNS(W_NS, 'u')[0];
+            if (uNode) {
+              const v = (uNode.getAttributeNS(W_NS, 'val') || uNode.getAttribute('w:val') || 'single').toLowerCase();
+              if (v !== 'none') isUl = true;
+            }
+            const cNode = rPr.getElementsByTagNameNS(W_NS, 'color')[0];
+            if (cNode) {
+              const v = (cNode.getAttributeNS(W_NS, 'val') || cNode.getAttribute('w:val') || '').toUpperCase();
+              if (v && v !== 'AUTO' && v !== '000000' && v !== 'FFFFFF') isCol = true;
+            }
+          }
+
+          for (const child of r.childNodes) {
+            if (child.localName === 't' && child.textContent) {
+              curText += child.textContent;
+              const n = child.textContent.trim().length;
+              if (isHl) hlC += n;
+              if (isBold) boldC += n;
+              if (isUl) ulC += n;
+              if (isCol) colC += n;
+            } else if (child.localName === 'br') {
+              flush();
+            }
+          }
+        }
+        flush();
+      }
+
+      const optLines = rawLines.filter(l => /^[A-D]\s*[.)]/.test(l.text));
+      const counts = {
+        hl: optLines.filter(l => l.hl).length,
+        bold: optLines.filter(l => l.bold).length,
+        ul: optLines.filter(l => l.ul).length,
+        col: optLines.filter(l => l.col).length
+      };
+      let modeKey = 'hl';
+      if (counts.hl < 2) {
+        const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+        if (best && best[1] > 0) modeKey = best[0];
+      }
+
+      return buildQuestionsFromLines(rawLines.map(l => ({ text: l.text, marked: l[modeKey] || l.hl })));
+    }
+
+    // ---- PDF PARSER ----
+    function multiplyMat(m1, m2) {
+      return [
+        m1[0] * m2[0] + m1[2] * m2[1], m1[1] * m2[0] + m1[3] * m2[1],
+        m1[0] * m2[2] + m1[2] * m2[3], m1[1] * m2[2] + m1[3] * m2[3],
+        m1[0] * m2[4] + m1[2] * m2[5] + m1[4], m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
+      ];
+    }
+    function applyMat(m, x, y) { return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }
+    function isYellow(r, g, b) { return r > 0.8 && g > 0.75 && b < 0.35; }
+
+    async function extractHighlightRects(page) {
+      const ops = await page.getOperatorList();
+      const OPS = pdfjsLib.OPS;
+      const rects = [];
+      let ctm = [1, 0, 0, 1, 0, 0], stack = [], fillColor = [0, 0, 0], currentPath = [];
+      for (let i = 0; i < ops.fnArray.length; i++) {
+        const fn = ops.fnArray[i], args = ops.argsArray[i];
+        if (fn === OPS.save) stack.push({ ctm: [...ctm], fillColor: [...fillColor] });
+        else if (fn === OPS.restore) { const prev = stack.pop(); if (prev) { ctm = prev.ctm; fillColor = prev.fillColor; } }
+        else if (fn === OPS.transform) ctm = multiplyMat(ctm, args);
+        else if (fn === OPS.setFillRGBColor) {
+          const [r, g, b] = args;
+          fillColor = r > 1 || g > 1 || b > 1 ? [r / 255, g / 255, b / 255] : [r, g, b];
+        } else if (fn === OPS.setFillCMYKColor) {
+          const [c, m, y, k] = args;
+          fillColor = [(1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k)];
+        } else if (fn === OPS.rectangle) {
+          const [x, y, w, h] = args;
+          const p1 = applyMat(ctm, x, y), p2 = applyMat(ctm, x + w, y + h);
+          currentPath.push({ x1: Math.min(p1[0], p2[0]), y1: Math.min(p1[1], p2[1]), x2: Math.max(p1[0], p2[0]), y2: Math.max(p1[1], p2[1]) });
+        } else if (fn === OPS.constructPath) {
+          const [subOps, coords] = args;
+          let idx = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, hasPts = false;
+          for (const op of subOps) {
+            if (op === OPS.moveTo || op === OPS.lineTo) {
+              const p = applyMat(ctm, coords[idx], coords[idx + 1]);
+              minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+              minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+              idx += 2; hasPts = true;
+            } else if (op === OPS.rectangle) {
+              const p1 = applyMat(ctm, coords[idx], coords[idx + 1]);
+              const p2 = applyMat(ctm, coords[idx] + coords[idx + 2], coords[idx + 1] + coords[idx + 3]);
+              currentPath.push({ x1: Math.min(p1[0], p2[0]), y1: Math.min(p1[1], p2[1]), x2: Math.max(p1[0], p2[0]), y2: Math.max(p1[1], p2[1]) });
+              idx += 4;
+            } else if (op === OPS.curveTo) idx += 6;
+            else if (op === OPS.curveTo2 || op === OPS.curveTo3) idx += 4;
+          }
+          if (hasPts && isFinite(minX)) currentPath.push({ x1: minX, y1: minY, x2: maxX, y2: maxY });
+        } else if (fn === OPS.fill || fn === OPS.eoFill || fn === OPS.fillStroke || fn === OPS.eoFillStroke) {
+          if (isYellow(fillColor[0], fillColor[1], fillColor[2])) rects.push(...currentPath);
+          currentPath = [];
+        } else if (fn === OPS.endPath || fn === OPS.stroke) currentPath = [];
+      }
+      return rects;
+    }
+
+    function overlapsHighlight(item, rects) {
+      const cx = item.transform[4] + Math.max(item.width || 4, 4) / 2;
+      const cy = item.transform[5] + Math.max(item.height || 10, 10) * 0.35;
+      return rects.some(r => cx >= r.x1 - 2 && cx <= r.x2 + 2 && cy >= r.y1 - 3 && cy <= r.y2 + 3);
+    }
+
+    async function parsePdfFile(file, onProgress) {
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      const allLines = [];
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const [textContent, rects] = await Promise.all([page.getTextContent(), extractHighlightRects(page)]);
+        const items = textContent.items.filter(it => it.str && it.str.trim() !== '');
+        const lines = [];
+        for (const it of items) {
+          const y = it.transform[5], x = it.transform[4];
+          const hl = overlapsHighlight(it, rects);
+          const bold = /bold|black|heavy/i.test(it.fontName || '');
+          let line = lines.find(l => Math.abs(l.y - y) < 4);
+          if (!line) { line = { y, parts: [] }; lines.push(line); }
+          line.parts.push({ x, str: it.str, hl, bold });
+        }
+        lines.sort((a, b) => b.y - a.y);
+        for (const line of lines) {
+          line.parts.sort((a, b) => a.x - b.x);
+          const text = line.parts.map(pt => pt.str).join(' ').replace(/\s+/g, ' ').trim();
+          const len = Math.max(text.length, 1);
+          const hlC = line.parts.filter(pt => pt.hl).reduce((s, pt) => s + pt.str.trim().length, 0);
+          const bC = line.parts.filter(pt => pt.bold).reduce((s, pt) => s + pt.str.trim().length, 0);
+          allLines.push({ text, marked: hlC / len > 0.3 || bC / len > 0.6 });
+        }
+        if (onProgress) onProgress(Math.round((p / pdf.numPages) * 100), p, pdf.numPages);
+      }
+      return buildQuestionsFromLines(allLines);
+    }
+
+    async function parseTextFile(file) {
+      const raw = await file.text();
+      return buildQuestionsFromLines(raw.split(/\r?\n/).map(t => ({ text: t.trim(), marked: /^\*/.test(t.trim()) })));
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList);
+      if (files.length === 0) return;
+
+      $('parseStatus').classList.remove('hidden');
+      $('parsePct').textContent = '10%';
+      $('parseFill').style.width = '10%';
+
+      let collected = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const name = file.name.toLowerCase();
+        $('parseText').textContent = `Đang xử lý (${i + 1}/${files.length}): ${file.name}...`;
+        try {
+          if (name.endsWith('.json')) {
+            const parsed = JSON.parse(await file.text());
+            if (Array.isArray(parsed)) collected.push(...parsed);
+          } else if (name.endsWith('.docx')) {
+            collected.push(...await parseDocxFile(file));
+          } else if (name.endsWith('.pdf')) {
+            collected.push(...await parsePdfFile(file, (pct, p, total) => {
+              $('parseText').textContent = `Đang đọc PDF ${file.name} (trang ${p}/${total})...`;
+              $('parsePct').textContent = `${pct}%`;
+              $('parseFill').style.width = `${pct}%`;
+            }));
+          } else if (name.endsWith('.txt') || name.endsWith('.md')) {
+            collected.push(...await parseTextFile(file));
+          } else {
+            alert(`Định dạng chưa hỗ trợ: ${file.name}. Hãy dùng .docx, .pdf, .txt hoặc .json.`);
+          }
+        } catch (err) {
+          console.error(err);
+          alert(`Lỗi khi đọc file ${file.name}: ${err.message}`);
+        }
+      }
+
+      $('parsePct').textContent = '100%';
+      $('parseFill').style.width = '100%';
+
+      if (collected.length === 0) {
+        $('parseText').textContent = 'Không tìm thấy câu hỏi trắc nghiệm nào trong file.';
+        return;
+      }
+
+      const importMode = $('importMode').value;
+      const active = getActiveDeck();
+
+      if (importMode === 'merge' && active) {
+        const nextId = active.questions.length + 1;
+        const appended = collected.map((q, idx) => ({ ...q, id: q.id || nextId + idx }));
+        const newQuestions = [...active.questions, ...appended];
+        if (active.preloaded) {
+          const deck = { id: 'deck-' + Date.now(), name: active.name + ' (đã gộp)', questions: newQuestions, preloaded: false };
+          decks.push(deck);
+          saveDecks();
+          selectDeck(deck.id);
+        } else {
+          active.questions = newQuestions;
+          saveDecks();
+          selectDeck(active.id);
+        }
+        $('parseText').textContent = `Đã gộp thêm ${collected.length} câu hỏi!`;
+      } else {
+        const customName = $('newDeckName').value.trim();
+        const fallbackName = files[0].name.replace(/\.[^.]+$/, '');
+        const deck = { id: 'deck-' + Date.now(), name: customName || fallbackName, questions: collected, preloaded: false };
+        decks.push(deck);
+        $('newDeckName').value = '';
+        saveDecks();
+        selectDeck(deck.id);
+        const ansCount = collected.filter(q => q.answer >= 0).length;
+        $('parseText').textContent = `Đã tạo bộ đề "${deck.name}" với ${collected.length} câu (${ansCount} có đáp án)!`;
+      }
+    }
+
+    // ---- QUIZ ENGINE ----
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function startQuiz(sourceQuestions) {
+      mode = $('quizMode').value;
+      const doShuffleQ = $('shuffleQ').checked;
+      const doShuffleOpt = $('shuffleOpt').checked;
+
+      let pool = sourceQuestions.map(q => {
+        const opts = q.options.map((text, idx) => ({ text, isCorrect: idx === q.answer }));
+        const finalOpts = doShuffleOpt ? shuffle(opts) : opts;
+        return {
+          id: q.id,
+          question: q.question,
+          options: finalOpts.map(o => o.text),
+          answer: finalOpts.findIndex(o => o.isCorrect),
+          selected: -1
+        };
+      });
+
+      if (doShuffleQ) pool = shuffle(pool);
+      activeQuiz = pool;
+      currentIndex = 0;
+
+      $('setupScreen').classList.add('hidden');
+      $('resultScreen').classList.add('hidden');
+      $('quizScreen').classList.remove('hidden');
+      $('btnHome').classList.remove('hidden');
+
+      renderGrid();
+      renderQuestion();
+    }
+
+    function renderGrid() {
+      const grid = $('qGrid');
+      grid.innerHTML = '';
+      activeQuiz.forEach((q, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'q-dot';
+        btn.textContent = idx + 1;
+        if (idx === currentIndex) btn.classList.add('current');
+        if (q.selected >= 0) {
+          if (mode === 'practice') btn.classList.add(q.selected === q.answer ? 'correct' : 'wrong');
+          else btn.classList.add('answered');
+        }
+        btn.onclick = () => { currentIndex = idx; renderQuestion(); renderGrid(); };
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderQuestion() {
+      const q = activeQuiz[currentIndex];
+      const total = activeQuiz.length;
+      $('qProgress').textContent = `Câu ${currentIndex + 1} / ${total} • Gốc #${q.id}`;
+
+      const correctCount = activeQuiz.filter(item => item.selected >= 0 && item.selected === item.answer).length;
+      const answeredCount = activeQuiz.filter(item => item.selected >= 0).length;
+      $('qScore').textContent = mode === 'practice'
+        ? `Đúng: ${correctCount} / ${answeredCount}`
+        : `Đã trả lời: ${answeredCount} / ${total}`;
+
+      $('quizFill').style.width = `${((currentIndex + 1) / total) * 100}%`;
+      $('qText').textContent = `Câu ${q.id}. ${q.question}`;
+
+      const box = $('optionsBox');
+      box.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+      const locked = mode === 'practice' && q.selected >= 0;
+
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option';
+        if (locked) btn.classList.add('locked');
+
+        if (mode === 'practice' && q.selected >= 0) {
+          if (idx === q.answer) btn.classList.add('correct');
+          else if (idx === q.selected) btn.classList.add('wrong');
+        } else if (idx === q.selected) {
+          btn.classList.add('selected');
+        }
+
+        btn.innerHTML = `<span class="opt-key">${letters[idx]}</span><span>${optText}</span>`;
+        btn.onclick = () => selectOption(idx);
+        box.appendChild(btn);
+      });
+
+      $('btnPrev').disabled = currentIndex === 0;
+      $('btnNext').disabled = currentIndex === total - 1;
+    }
+
+    function selectOption(idx) {
+      const q = activeQuiz[currentIndex];
+      if (mode === 'practice' && q.selected >= 0) return;
+      q.selected = idx;
+      if (mode === 'practice' && q.answer >= 0) {
+        recordAnswerResult(q.id, idx === q.answer);
+      }
+      renderQuestion();
+      renderGrid();
+    }
+
+    function showResult() {
+      activeQuiz.forEach(q => {
+        if (q.answer >= 0 && q.selected >= 0) {
+          recordAnswerResult(q.id, q.selected === q.answer);
+        }
+      });
+
+      $('quizScreen').classList.add('hidden');
+      $('resultScreen').classList.remove('hidden');
+
+      const total = activeQuiz.length;
+      const correct = activeQuiz.filter(q => q.selected === q.answer && q.answer >= 0).length;
+      const wrongList = activeQuiz.filter(q => q.selected !== q.answer);
+
+      $('resScore').textContent = `${correct} / ${total}`;
+      $('resPct').textContent = `${Math.round((correct / total) * 100)}%`;
+      $('resWrong').textContent = wrongList.length;
+      $('btnRetryWrong').disabled = wrongList.length === 0;
+
+      const letters = ['A', 'B', 'C', 'D'];
+      const rev = $('reviewList');
+      rev.innerHTML = wrongList.length === 0
+        ? '<p style="color:var(--success); font-weight:700;">Xuất sắc! Bạn đã trả lời đúng tất cả các câu hỏi.</p>'
+        : '<h3 style="margin-bottom:12px; font-size:1.02rem;">Các câu làm sai / chưa làm:</h3>' + wrongList.map(q => `
+            <div class="review-item">
+              <div style="font-weight:700; margin-bottom:8px;">Câu ${q.id}. ${q.question}</div>
+              <div style="color:var(--danger); font-size:0.9rem; margin-bottom:4px;">Bạn chọn: ${q.selected >= 0 ? letters[q.selected] + '. ' + q.options[q.selected] : 'Chưa chọn'}</div>
+              <div style="color:var(--success); font-size:0.9rem; font-weight:600;">Đáp án đúng: ${q.answer >= 0 ? letters[q.answer] + '. ' + q.options[q.answer] : 'Chưa có đáp án'}</div>
+            </div>
+          `).join('');
+    }
+
+    // ---- EVENTS ----
+    const dropzone = $('dropzone');
+    const fileInput = $('fileInput');
+    dropzone.onclick = () => fileInput.click();
+    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('dragover'); };
+    dropzone.ondragleave = () => dropzone.classList.remove('dragover');
+    dropzone.ondrop = (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    };
+    fileInput.onchange = (e) => { if (e.target.files.length) handleFiles(e.target.files); fileInput.value = ''; };
+
+    $('btnStart').onclick = () => {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      const from = Math.max(1, parseInt($('fromNum').value, 10) || 1);
+      const to = Math.min(deck.questions.length, parseInt($('toNum').value, 10) || deck.questions.length);
+      let slice = deck.questions.slice(from - 1, to);
+      const limit = $('limitCount').value;
+      if (limit !== 'all') slice = shuffle(slice).slice(0, parseInt(limit, 10));
+      if (slice.length === 0) return alert('Khoảng câu hỏi không hợp lệ.');
+      startQuiz(slice);
+    };
+
+    $('btnPrev').onclick = () => { if (currentIndex > 0) { currentIndex--; renderQuestion(); renderGrid(); } };
+    $('btnNext').onclick = () => { if (currentIndex < activeQuiz.length - 1) { currentIndex++; renderQuestion(); renderGrid(); } };
+    $('btnFinish').onclick = showResult;
+    $('btnHome').onclick = () => {
+      $('quizScreen').classList.add('hidden');
+      $('resultScreen').classList.add('hidden');
+      $('setupScreen').classList.remove('hidden');
+      $('btnHome').classList.add('hidden');
+      renderWrongBank();
+    };
+    $('btnBackSetup').onclick = () => $('btnHome').click();
+
+    function startWrongBankQuiz() {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      const wrongIds = new Set(getWrongIds(deck.id));
+      const wrongQs = deck.questions.filter(q => wrongIds.has(q.id));
+      if (wrongQs.length === 0) return alert('Bạn chưa có câu sai nào!');
+      startQuiz(wrongQs);
+    }
+
+    $('btnPracticeWrong').onclick = startWrongBankQuiz;
+    $('btnRetryWrongBank').onclick = startWrongBankQuiz;
+    $('btnToggleWrongList').onclick = () => {
+      const list = $('wrongBankList');
+      list.classList.toggle('hidden');
+      $('btnToggleWrongList').textContent = list.classList.contains('hidden') ? 'Xem danh sách' : 'Ẩn danh sách';
+    };
+    $('btnClearWrongBank').onclick = () => {
+      if (!activeDeckId) return;
+      wrongMap[activeDeckId] = [];
+      saveWrongMap();
+      renderWrongBank();
+    };
+
+    $('btnRetryWrong').onclick = () => {
+      const wrong = activeQuiz.filter(q => q.selected !== q.answer);
+      startQuiz(wrong);
+    };
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function escapeXml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    async function exportToDocx(title, questions) {
+      const letters = ['A', 'B', 'C', 'D'];
+      const makeRun = (text, opts = {}) => {
+        const rPr = [
+          '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>',
+          opts.size ? `<w:sz w:val="${opts.size}"/><w:szCs w:val="${opts.size}"/>` : '<w:sz w:val="26"/><w:szCs w:val="26"/>',
+          opts.bold ? '<w:b/>' : '',
+          opts.highlight ? '<w:highlight w:val="yellow"/>' : ''
+        ].join('');
+        return `<w:r><w:rPr>${rPr}</w:rPr><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r>`;
+      };
+
+      const paras = [
+        `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="200"/></w:pPr>${makeRun(`${title} (${questions.length} câu)`, { bold: true, size: 32 })}</w:p>`
+      ];
+
+      questions.forEach(q => {
+        paras.push(`<w:p><w:pPr><w:spacing w:before="120" w:after="40"/></w:pPr>${makeRun(`Câu ${q.id}. `, { bold: true })}${makeRun(q.question)}</w:p>`);
+        q.options.forEach((o, idx) => {
+          const isAns = idx === q.answer;
+          paras.push(`<w:p><w:pPr><w:ind w:left="360"/><w:spacing w:after="40"/></w:pPr>${makeRun(`${letters[idx]}. ${o}`, { bold: isAns, highlight: isAns })}</w:p>`);
+        });
+      });
+
+      const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paras.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1417"/></w:sectPr></w:body></w:document>`;
+
+      const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+
+      const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+
+      const zip = new JSZip();
+      zip.file('[Content_Types].xml', contentTypes);
+      zip.file('_rels/.rels', rels);
+      zip.file('word/document.xml', docXml);
+      const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${title}.docx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    function exportToPdf(title, questions) {
+      const letters = ['A', 'B', 'C', 'D'];
+      const body = questions.map(q => {
+        const opts = q.options.map((o, idx) => {
+          const isAns = idx === q.answer;
+          const cls = isAns ? 'opt ans' : 'opt';
+          return `<div class="${cls}"><span>${letters[idx]}. ${escapeHtml(o)}</span></div>`;
+        }).join('');
+        return `<div class="q-block"><div class="q-title"><strong>Câu ${q.id}.</strong> ${escapeHtml(q.question)}</div>${opts}</div>`;
+      }).join('');
+
+      const win = window.open('', '_blank');
+      if (!win) return alert('Trình duyệt đã chặn cửa sổ bật lên. Vui lòng cho phép pop-up để xuất PDF.');
+      win.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
+        @page { size: A4; margin: 18mm; }
+        body { font-family: 'Times New Roman', serif; font-size: 13pt; line-height: 1.45; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        h1 { text-align: center; font-size: 16pt; margin-bottom: 18px; }
+        .q-block { margin-bottom: 12px; page-break-inside: avoid; }
+        .q-title { margin-bottom: 4px; }
+        .opt { margin: 2px 0 2px 18px; }
+        .opt.ans span { background: #fff000; font-weight: bold; padding: 1px 3px; }
+      </style></head><body><h1>${escapeHtml(title)} (${questions.length} câu)</h1>${body}<script>window.onload = () => { window.print(); };<\/script></body></html>`);
+      win.document.close();
+    }
+
+    function exportToTxt(title, questions) {
+      const letters = ['A', 'B', 'C', 'D'];
+      const lines = [`=== ${title} (${questions.length} câu) ===`, ''];
+      questions.forEach(q => {
+        lines.push(`Câu ${q.id}. ${q.question}`);
+        q.options.forEach((o, idx) => {
+          lines.push(`${idx === q.answer ? '*' : ''}${letters[idx]}. ${o}`);
+        });
+        if (q.answer >= 0) lines.push(`Đáp án: ${letters[q.answer]}`);
+        lines.push('');
+      });
+      downloadFile('\ufeff' + lines.join('\r\n'), `${title}.txt`, 'text/plain;charset=utf-8');
+    }
+
+    $('btnExportDocx').onclick = () => {
+      const deck = getActiveDeck();
+      if (deck) exportToDocx(deck.name, deck.questions);
+    };
+
+    $('btnExportPdf').onclick = () => {
+      const deck = getActiveDeck();
+      if (deck) exportToPdf(deck.name, deck.questions);
+    };
+
+    $('btnExportTxt').onclick = () => {
+      const deck = getActiveDeck();
+      if (deck) exportToTxt(deck.name, deck.questions);
+    };
+
+    $('btnExportWrongWord').onclick = () => {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      const wrongIds = new Set(getWrongIds(deck.id));
+      const wrongQs = deck.questions.filter(q => wrongIds.has(q.id));
+      if (wrongQs.length === 0) return alert('Chưa có câu sai nào để xuất!');
+      exportToDocx(`${deck.name} - Câu đã sai`, wrongQs);
+    };
+
+    $('btnExportJson').onclick = () => {
+      const deck = getActiveDeck();
+      if (!deck) return;
+      downloadFile(JSON.stringify(deck.questions, null, 2), `${deck.name}.json`, 'application/json');
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if ($('quizScreen').classList.contains('hidden')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'a' || k === '1') selectOption(0);
+      else if (k === 'b' || k === '2') selectOption(1);
+      else if (k === 'c' || k === '3') selectOption(2);
+      else if (k === 'd' || k === '4') selectOption(3);
+      else if (k === 'arrowright') $('btnNext').click();
+      else if (k === 'arrowleft') $('btnPrev').click();
+    });
+
+    initDecks();
+  </script>
+</body>
+</html>
