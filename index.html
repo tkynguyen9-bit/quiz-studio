@@ -1000,18 +1000,54 @@
     }
 
     // ---- UNIVERSAL PARSER ----
-    function buildQuestionsFromLines(lines) {
+    function splitInlineOptions(lines) {
+      const out = [];
+      for (const line of lines) {
+        const text = line.text.trim();
+        if (!text) continue;
+        // Split inline " A. ... " / " B. ... " / " C. ... " / " D. ... " if preceded by question or another option
+        const parts = text.split(/(?=(?:^|\s)[A-D]\.\s+)/);
+        if (parts.length > 1) {
+          parts.forEach((p, idx) => {
+            const clean = p.trim();
+            if (!clean) return;
+            out.push({
+              text: clean,
+              marked: idx === parts.length - 1 ? line.marked : (line.marked && !/^Câu\s+\d+/i.test(clean)),
+              isListItem: idx === 0 ? line.isListItem : false
+            });
+          });
+        } else {
+          out.push(line);
+        }
+      }
+      return out;
+    }
+
+    function buildQuestionsFromLines(rawInputLines) {
+      const lines = splitInlineOptions(rawInputLines);
       const questions = [];
       let cur = null, curOpt = -1;
-      const qRegex = /^(?:Câu|Question|Q)?\s*(\d+)\s*[:.)]\s*(.+)$/i;
+      const qRegex = /^(?:Câu|Question|Q)\s*(\d+)\s*[:.)]\s*(.*)$/i;
+      const numQRegex = /^(\d+)\s*[:.)]\s*(.+)$/;
       const optRegex = /^(\*)?\s*([A-D])\s*[.):]\s*(.*)$/;
       const ansLineRegex = /^(?:Đáp\s*án|Answer|Key|Chọn)\s*[:.-]?\s*([A-D])\b/i;
 
       for (const line of lines) {
         const text = line.text.trim();
         if (!text) continue;
+
         const ansMatch = text.match(ansLineRegex);
         if (ansMatch && cur) { cur.answer = ansMatch[1].toUpperCase().charCodeAt(0) - 65; continue; }
+
+        const qMatch = text.match(qRegex);
+        if (qMatch) {
+          if (cur && cur.options.length >= 2) questions.push(cur);
+          cur = { id: parseInt(qMatch[1], 10), question: qMatch[2].trim(), options: [], answer: -1 };
+          curOpt = -1;
+          continue;
+        }
+
         const optMatch = text.match(optRegex);
         if (optMatch && cur) {
           const hasStar = Boolean(optMatch[1]);
@@ -1022,13 +1058,24 @@
           if (line.marked || hasStar) cur.answer = idx;
           continue;
         }
-        const qMatch = text.match(qRegex);
-        if (qMatch && (cur === null || cur.options.length >= 2 || /^Câu\s+\d+/i.test(text))) {
+
+        // Word auto-numbered list item (A., B., C., D. stored in <w:numPr> instead of text)
+        if (line.isListItem && cur && cur.options.length < 4) {
+          const idx = cur.options.length;
+          curOpt = idx;
+          cur.options.push(text.replace(/^\*\s*/, '').trim());
+          if (line.marked) cur.answer = idx;
+          continue;
+        }
+
+        const numQ = text.match(numQRegex);
+        if (numQ && (cur === null || cur.options.length >= 2)) {
           if (cur && cur.options.length >= 2) questions.push(cur);
-          cur = { id: parseInt(qMatch[1], 10), question: qMatch[2].trim(), options: [], answer: -1 };
+          cur = { id: parseInt(numQ[1], 10), question: numQ[2].trim(), options: [], answer: -1 };
           curOpt = -1;
           continue;
         }
+
         if (!cur) continue;
         if (curOpt >= 0) {
           cur.options[curOpt] = (cur.options[curOpt] + ' ' + text).trim();
@@ -1055,16 +1102,27 @@
       const rawLines = [];
 
       for (let i = 0; i < paragraphs.length; i++) {
-        const runs = paragraphs[i].getElementsByTagNameNS(W_NS, 'r');
+        const p = paragraphs[i];
+        const pPr = p.getElementsByTagNameNS(W_NS, 'pPr')[0];
+        const isListItem = Boolean(pPr && pPr.getElementsByTagNameNS(W_NS, 'numPr').length > 0);
+        const runs = p.getElementsByTagNameNS(W_NS, 'r');
         let curText = '', hlC = 0, boldC = 0, ulC = 0, colC = 0;
-        const flush = () => {
+        const flush = (first) => {
           const clean = curText.replace(/\s+/g, ' ').trim();
           if (clean) {
             const len = Math.max(clean.length, 1);
-            rawLines.push({ text: clean, hl: hlC / len > 0.25, bold: boldC / len > 0.5, ul: ulC / len > 0.4, col: colC / len > 0.4 });
+            rawLines.push({
+              text: clean,
+              isListItem: first && isListItem,
+              hl: hlC / len > 0.25,
+              bold: boldC / len > 0.45,
+              ul: ulC / len > 0.4,
+              col: colC / len > 0.4
+            });
           }
           curText = ''; hlC = boldC = ulC = colC = 0;
         };
+        let isFirstLineInPara = true;
         for (let j = 0; j < runs.length; j++) {
           const r = runs[j];
           let isHl = false, isBold = false, isUl = false, isCol = false;
@@ -1092,19 +1150,22 @@
               curText += child.textContent;
               const n = child.textContent.trim().length;
               if (isHl) hlC += n; if (isBold) boldC += n; if (isUl) ulC += n; if (isCol) colC += n;
-            } else if (child.localName === 'br') flush();
+            } else if (child.localName === 'br') {
+              flush(isFirstLineInPara);
+              isFirstLineInPara = false;
+            }
           }
         }
-        flush();
+        flush(isFirstLineInPara);
       }
-      const optLines = rawLines.filter(l => /^[A-D]\s*[.)]/.test(l.text));
+      const optLines = rawLines.filter(l => l.isListItem || /^[A-D]\s*[.)]/.test(l.text));
       const counts = { hl: optLines.filter(l => l.hl).length, bold: optLines.filter(l => l.bold).length, ul: optLines.filter(l => l.ul).length, col: optLines.filter(l => l.col).length };
       let modeKey = 'hl';
       if (counts.hl < 2) {
         const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
         if (best && best[1] > 0) modeKey = best[0];
       }
-      return buildQuestionsFromLines(rawLines.map(l => ({ text: l.text, marked: l[modeKey] || l.hl })));
+      return buildQuestionsFromLines(rawLines.map(l => ({ text: l.text, isListItem: l.isListItem, marked: l[modeKey] || l.hl })));
     }
 
     function multiplyMat(m1, m2) {
