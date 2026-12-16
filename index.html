@@ -848,6 +848,27 @@
 
         <div class="setting-row">
           <div class="setting-info">
+            <strong>Số câu muốn làm</strong>
+            <small>Chọn số lượng câu lấy ra từ tổng số câu đã chọn</small>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <select id="optLimitSelect" class="num-input" style="width:auto; margin-right:0; text-align:left; padding:6px 10px;">
+              <option value="all">Tất cả</option>
+              <option value="10">10 câu</option>
+              <option value="20">20 câu</option>
+              <option value="30">30 câu</option>
+              <option value="40">40 câu</option>
+              <option value="50">50 câu</option>
+              <option value="60">60 câu</option>
+              <option value="100">100 câu</option>
+              <option value="custom">Tự nhập</option>
+            </select>
+            <input type="number" class="num-input hidden" id="optLimitCustom" min="1" max="9999" value="25" style="margin-right:0;" />
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
             <strong>Đảo thứ tự câu hỏi</strong>
             <small>Xáo trộn ngẫu nhiên các câu trong dải đã chọn</small>
           </div>
@@ -1174,9 +1195,19 @@
       return { pool, fileCount };
     }
 
+    function getQuestionLimit() {
+      const sel = $('optLimitSelect').value;
+      if (sel === 'all') return Infinity;
+      if (sel === 'custom') return Math.max(1, parseInt($('optLimitCustom').value, 10) || 1);
+      return parseInt(sel, 10);
+    }
+
     function updateSummary() {
       const { pool, fileCount } = getSelectedPool();
-      $('selectionSummary').textContent = `Sẽ có ${pool.length} câu từ ${fileCount} file đã chọn.`;
+      const lim = getQuestionLimit();
+      const actual = Math.min(pool.length, lim);
+      const limitNote = lim < pool.length ? ` (lấy ${actual}/${pool.length} câu)` : '';
+      $('selectionSummary').textContent = `Sẽ có ${actual} câu từ ${fileCount} file đã chọn${limitNote}.`;
       $('btnStart').disabled = pool.length === 0;
       updateWrongCard();
     }
@@ -1823,10 +1854,21 @@
     dropArea.ondrop = (e) => { e.preventDefault(); dropArea.classList.remove('dragover'); if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); };
 
     $('optSkipNoAns').onchange = updateSummary;
+    $('optLimitSelect').onchange = () => {
+      $('optLimitCustom').classList.toggle('hidden', $('optLimitSelect').value !== 'custom');
+      updateSummary();
+    };
+    $('optLimitCustom').oninput = updateSummary;
 
     $('btnStart').onclick = () => {
       const { pool } = getSelectedPool();
-      if (pool.length) startQuiz(pool);
+      if (!pool.length) return;
+      const lim = getQuestionLimit();
+      let picked = pool;
+      if (lim < pool.length) {
+        picked = ($('optShuffleQ').checked ? shuffle(pool) : pool).slice(0, lim);
+      }
+      startQuiz(picked);
     };
 
     $('btnPrev').onclick = () => { if (curIdx > 0) { curIdx--; renderQuestion(); renderPalettes(); } };
