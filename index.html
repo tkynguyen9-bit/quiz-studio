@@ -811,6 +811,7 @@
 
         <div class="toolbar">
           <button class="btn btn-primary" id="btnUpload">＋ Tải file lên</button>
+          <button class="btn" id="btnDriveLink">☁️ Từ link Google Drive / Docs</button>
           <input type="file" id="fileInput" accept=".docx,.pdf,.xlsx,.xls,.csv,.txt,.md,.html,.htm,.json,.png,.jpg,.jpeg,.webp" multiple class="hidden" />
         </div>
 
@@ -1845,8 +1846,77 @@
       downloadBlob(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/plain;charset=utf-8' }), `${title}.txt`);
     }
 
+    async function fetchDriveBuffer(targetUrl) {
+      const candidates = [
+        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+      ];
+      let lastErr = null;
+      for (const u of candidates) {
+        try {
+          const res = await fetch(u);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const buf = await res.arrayBuffer();
+          if (buf.byteLength < 100) throw new Error('File rỗng hoặc chưa mở quyền chia sẻ');
+          // Check if Google returned an HTML login/warning page instead of the file
+          const head = new TextDecoder('utf-8', { fatal: false }).decode(buf.slice(0, 300)).toLowerCase();
+          if (head.includes('<html') && (head.includes('accounts.google.com') || head.includes('sign in') || head.includes('google drive'))) {
+            throw new Error('File chưa bật chia sẻ công khai ("Bất kỳ ai có đường liên kết")');
+          }
+          return buf;
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('Không tải được file từ Google Drive');
+    }
+
+    async function importFromDriveUrl(rawUrl) {
+      const url = (rawUrl || '').trim();
+      if (!url) return;
+      const idMatch = url.match(/\/d\/([a-zA-Z0-9_-]{15,})/) || url.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+      if (!idMatch) {
+        alert('Link không hợp lệ. Hãy dán link chia sẻ Google Drive, Google Docs hoặc Google Sheets.');
+        return;
+      }
+      const fileId = idMatch[1];
+      let targetUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;
+      let defaultName = `GoogleDrive_${fileId.slice(0, 6)}`;
+      let forcedExt = '';
+
+      if (url.includes('docs.google.com/document')) {
+        targetUrl = `https://docs.google.com/document/d/${fileId}/export?format=docx`;
+        defaultName = `GoogleDocs_${fileId.slice(0, 6)}`;
+        forcedExt = '.docx';
+      } else if (url.includes('docs.google.com/spreadsheets')) {
+        targetUrl = `https://docs.google.com/spreadsheets/d/${fileId}/export?format=xlsx`;
+        defaultName = `GoogleSheets_${fileId.slice(0, 6)}`;
+        forcedExt = '.xlsx';
+      }
+
+      $('parseStatus').classList.remove('hidden');
+      $('parseStatus').textContent = 'Đang tải file từ Google Drive...';
+      try {
+        const buf = await fetchDriveBuffer(targetUrl);
+        const bytes = new Uint8Array(buf.slice(0, 4));
+        let ext = forcedExt;
+        if (!ext) {
+          if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) ext = '.pdf';
+          else if (bytes[0] === 0x50 && bytes[1] === 0x4B) ext = '.docx';
+          else ext = '.txt';
+        }
+        const fakeFile = new File([buf], defaultName + ext);
+        await handleFiles([fakeFile]);
+      } catch (err) {
+        $('parseStatus').classList.add('hidden');
+        alert(`Không thể nạp từ link Drive: ${err.message}.\n\nMẹo: Hãy đảm bảo file đã bật chia sẻ "Bất kỳ ai có đường liên kết", hoặc tải file về máy rồi bấm "Tải file lên".`);
+      }
+    }
+
     // ---- EVENTS ----
     $('btnUpload').onclick = () => $('fileInput').click();
+    $('btnDriveLink').onclick = () => {
+      const link = prompt('Dán link Google Drive / Google Docs / Google Sheets (đã bật chia sẻ công khai):');
+      if (link) importFromDriveUrl(link);
+    };
     $('fileInput').onchange = (e) => { if (e.target.files.length) handleFiles(e.target.files); e.target.value = ''; };
     const dropArea = $('dropArea');
     dropArea.ondragover = (e) => { e.preventDefault(); dropArea.classList.add('dragover'); };
