@@ -10,6 +10,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="questions.js"></script>
   <style>
     :root {
@@ -826,7 +827,23 @@
         <div class="summary-line" id="selectionSummary">Sẽ có 0 câu từ 0 file đã chọn.</div>
       </div>
 
-      <!-- CARD 2: WRONG QUESTIONS BANK -->
+      <!-- CARD 2: GOOGLE SYNC -->
+      <div class="card" id="googleSyncCard">
+        <div class="card-head" style="margin-bottom:6px;">
+          <h2>Đồng bộ Google</h2>
+          <button class="icon-act" id="btnSetGoogleClient" title="Cài đặt Google Client ID">⚙</button>
+        </div>
+        <p id="googleSyncDesc" style="font-size:0.86rem; color:var(--muted); margin-bottom:14px;">
+          Đăng nhập một lần, đề của bạn tự lưu, có mặt trên mọi thiết bị và nhập được từ Google Drive.
+        </p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button class="btn btn-primary" id="btnGoogleLogin">Đăng nhập bằng Google</button>
+          <button class="btn btn-sm hidden" id="btnGoogleSyncNow">🔄 Đồng bộ ngay</button>
+          <button class="btn btn-sm hidden" id="btnGoogleLogout">Đăng xuất</button>
+        </div>
+      </div>
+
+      <!-- CARD 3: WRONG QUESTIONS BANK -->
       <div class="card hidden" id="wrongBankCard">
         <div class="card-head">
           <h2 style="color:var(--no);" id="wrongBankTitle">Câu bạn đã làm sai (0)</h2>
@@ -999,6 +1016,10 @@
     const WRONG_KEY = 'ontn_wrong_v1';
     const THEME_KEY = 'ontn_theme_v1';
     const BG_KEY = 'ontn_bg_v1';
+    const GCLIENT_KEY = 'ontn_gclient_v1';
+    const DEFAULT_GOOGLE_CLIENT_ID = '';
+    let googleAccessToken = null;
+    let googleTokenClient = null;
 
     let bgCfg = { url: '', type: '', dim: 55, contrast: 100, blur: 2 };
 
@@ -1998,6 +2019,103 @@
       else if (k === 'arrowleft') $('btnPrev').click();
       else if (k === 'f') $('btnFlag').click();
     });
+
+    // ---- GOOGLE DRIVE APPDATA SYNC ----
+    function getGoogleClientId() {
+      return localStorage.getItem(GCLIENT_KEY) || DEFAULT_GOOGLE_CLIENT_ID;
+    }
+
+    async function syncGoogleData(direction = 'both') {
+      if (!googleAccessToken) return;
+      const headers = { Authorization: `Bearer ${googleAccessToken}` };
+      $('googleSyncDesc').textContent = 'Đang đồng bộ với Google Drive...';
+      try {
+        const listRes = await fetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=name='quiz_studio_sync.json'&fields=files(id,name)", { headers });
+        const listData = await listRes.json();
+        const existingFile = listData.files && listData.files[0];
+
+        if (direction === 'pull' && existingFile) {
+          const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${existingFile.id}?alt=media`, { headers });
+          const cloud = await dlRes.json();
+          if (cloud && Array.isArray(cloud.decks)) {
+            const localIds = new Set(decks.map(d => d.id));
+            cloud.decks.forEach(d => { if (!localIds.has(d.id)) decks.push(d); });
+            saveDecks();
+          }
+          if (cloud && cloud.wrongMap) {
+            wrongMap = { ...cloud.wrongMap, ...wrongMap };
+            saveWrong();
+          }
+          renderDecks();
+        }
+
+        // Push merged state back to appDataFolder
+        const payload = JSON.stringify({
+          decks: decks.filter(d => !d.preloaded),
+          wrongMap,
+          updatedAt: Date.now()
+        });
+        const metadata = { name: 'quiz_studio_sync.json', parents: existingFile ? undefined : ['appDataFolder'] };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', new Blob([payload], { type: 'application/json' }));
+
+        const uploadUrl = existingFile
+          ? `https://www.googleapis.com/upload/drive/v3/files/${existingFile.id}?uploadType=multipart`
+          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+        await fetch(uploadUrl, { method: existingFile ? 'PATCH' : 'POST', headers, body: form });
+        $('googleSyncDesc').textContent = `Đã đồng bộ thành công lúc ${new Date().toLocaleTimeString('vi-VN')}!`;
+      } catch (e) {
+        $('googleSyncDesc').textContent = 'Lỗi đồng bộ Google: ' + e.message;
+      }
+    }
+
+    $('btnSetGoogleClient').onclick = () => {
+      const cur = getGoogleClientId();
+      const val = prompt('Nhập Google OAuth Client ID (dạng xxxx.apps.googleusercontent.com):', cur);
+      if (val !== null) {
+        localStorage.setItem(GCLIENT_KEY, val.trim());
+        googleTokenClient = null;
+        alert('Đã lưu Google Client ID! Bấm "Đăng nhập bằng Google" để kết nối.');
+      }
+    };
+
+    $('btnGoogleLogin').onclick = () => {
+      const clientId = getGoogleClientId();
+      if (!clientId) {
+        const val = prompt('Chưa có Google OAuth Client ID.\nDán Client ID của bạn vào đây (tạo tại console.cloud.google.com/apis/credentials):');
+        if (!val || !val.trim()) return;
+        localStorage.setItem(GCLIENT_KEY, val.trim());
+      }
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        return alert('Đang tải Google Identity Services, vui lòng thử lại sau 2 giây.');
+      }
+      googleTokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: getGoogleClientId(),
+        scope: 'https://www.googleapis.com/auth/drive.appdata',
+        callback: (resp) => {
+          if (resp.error) return alert('Lỗi đăng nhập Google: ' + resp.error);
+          googleAccessToken = resp.access_token;
+          $('btnGoogleLogin').classList.add('hidden');
+          $('btnGoogleSyncNow').classList.remove('hidden');
+          $('btnGoogleLogout').classList.remove('hidden');
+          syncGoogleData('pull');
+        }
+      });
+      googleTokenClient.requestAccessToken({ prompt: 'consent' });
+    };
+
+    $('btnGoogleSyncNow').onclick = () => syncGoogleData('both');
+    $('btnGoogleLogout').onclick = () => {
+      if (googleAccessToken && window.google?.accounts?.oauth2) {
+        google.accounts.oauth2.revoke(googleAccessToken);
+      }
+      googleAccessToken = null;
+      $('btnGoogleLogin').classList.remove('hidden');
+      $('btnGoogleSyncNow').classList.add('hidden');
+      $('btnGoogleLogout').classList.add('hidden');
+      $('googleSyncDesc').textContent = 'Đăng nhập một lần, đề của bạn tự lưu, có mặt trên mọi thiết bị và nhập được từ Google Drive.';
+    };
 
     // ---- WALLPAPER EVENTS ----
     $('btnBg1').onclick = () => $('bgModal').classList.remove('hidden');
