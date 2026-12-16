@@ -678,6 +678,46 @@
       accent-color: var(--ac);
       cursor: pointer;
     }
+    .bg-preview {
+      position: relative;
+      width: 100%;
+      height: 150px;
+      border-radius: 0.9rem;
+      overflow: hidden;
+      border: 1px solid var(--bd);
+      background: var(--bg);
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .bg-preview img, .bg-preview video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+    .bg-preview-dim {
+      position: absolute;
+      inset: 0;
+    }
+    .bg-preview-sample {
+      position: relative;
+      z-index: 1;
+      padding: 10px 14px;
+      border-radius: 0.7rem;
+      background: rgba(22, 28, 48, 0.82);
+      border: 1px solid var(--bd);
+      font-size: 0.82rem;
+      color: var(--tx);
+      text-align: center;
+      backdrop-filter: blur(8px);
+    }
+    html.light .bg-preview-sample {
+      background: rgba(255, 255, 255, 0.86);
+    }
 
     @media (max-width: 1023px) {
       .quiz-layout { grid-template-columns: 1fr; }
@@ -717,6 +757,16 @@
         <button class="btn btn-sm" id="btnPickBgFile">📁 Chọn ảnh / Video từ máy</button>
         <input type="file" id="bgFileInput" accept="image/*,video/mp4,video/webm" class="hidden" />
         <button class="btn btn-danger btn-sm" id="btnResetBg">Xóa nền</button>
+      </div>
+
+      <div class="bg-preview" id="bgPreview">
+        <img id="prevImg" alt="" />
+        <video id="prevVid" autoplay loop muted playsinline></video>
+        <div class="bg-preview-dim" id="prevDim"></div>
+        <div class="bg-preview-sample">
+          <strong>Xem trước nền</strong><br />
+          <span style="color:var(--muted);">Chữ hiển thị rõ ràng khi làm bài</span>
+        </div>
       </div>
 
       <div class="slider-row">
@@ -936,6 +986,7 @@
 
     function applyBgCfg() {
       const img = $('bgImg'), vid = $('bgVid'), dim = $('bgDim');
+      const pImg = $('prevImg'), pVid = $('prevVid'), pDim = $('prevDim');
       $('rngDim').value = bgCfg.dim;
       $('valDim').textContent = bgCfg.dim + '%';
       $('rngContrast').value = bgCfg.contrast;
@@ -944,9 +995,10 @@
       $('valBlur').textContent = bgCfg.blur + 'px';
 
       if (!bgCfg.url) {
-        img.style.display = 'none'; img.removeAttribute('src');
-        vid.style.display = 'none'; vid.removeAttribute('src');
+        [img, pImg].forEach(el => { el.style.display = 'none'; el.removeAttribute('src'); });
+        [vid, pVid].forEach(el => { el.style.display = 'none'; el.removeAttribute('src'); });
         dim.style.background = 'transparent';
+        pDim.style.background = 'transparent';
         document.body.classList.remove('has-bg');
         return;
       }
@@ -956,21 +1008,27 @@
       const isVid = bgCfg.type === 'video' || /\.(mp4|webm|ogg)(\?|$)/i.test(bgCfg.url);
 
       if (isVid) {
-        img.style.display = 'none';
-        vid.style.display = 'block';
-        vid.style.filter = filterStr;
-        if (vid.src !== bgCfg.url) { vid.src = bgCfg.url; vid.play().catch(() => {}); }
+        [img, pImg].forEach(el => el.style.display = 'none');
+        [vid, pVid].forEach(el => {
+          el.style.display = 'block';
+          el.style.filter = filterStr;
+          if (el.src !== bgCfg.url) { el.src = bgCfg.url; el.play().catch(() => {}); }
+        });
       } else {
-        vid.style.display = 'none'; vid.pause();
-        img.style.display = 'block';
-        img.style.filter = filterStr;
-        if (img.src !== bgCfg.url) img.src = bgCfg.url;
+        [vid, pVid].forEach(el => { el.style.display = 'none'; el.pause(); });
+        [img, pImg].forEach(el => {
+          el.style.display = 'block';
+          el.style.filter = filterStr;
+          if (el.src !== bgCfg.url) el.src = bgCfg.url;
+        });
       }
 
       const isLight = document.documentElement.classList.contains('light');
-      dim.style.background = isLight
+      const dimColor = isLight
         ? `rgba(243, 245, 251, ${bgCfg.dim / 100})`
         : `rgba(14, 19, 34, ${bgCfg.dim / 100})`;
+      dim.style.background = dimColor;
+      pDim.style.background = dimColor;
     }
 
     function initBg() {
