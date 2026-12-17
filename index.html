@@ -323,12 +323,14 @@
     }
 
     .count-tag {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 600;
-      padding: 2px 9px;
+      padding: 3px 10px;
       border-radius: 999px;
       background: var(--ac-bg);
       color: var(--ac);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .row-actions {
@@ -916,6 +918,9 @@
       .btn-sm { min-height: 36px; padding: 6px 10px; font-size: 0.8rem; }
       .icon-act { width: 34px; height: 34px; }
       .range-input, .ed-opt-inp, .ed-textarea, .num-input { font-size: 16px; }
+      .range-input::placeholder { font-size: 0.8rem; }
+      .file-check { width: 100%; }
+      .file-check > span:first-of-type { flex: 1; min-width: 0; word-break: break-word; font-size: 0.9rem; }
       .file-row { padding: 11px; }
       .file-row-top { flex-direction: column; align-items: flex-start; gap: 8px; }
       .row-actions { width: 100%; justify-content: flex-end; }
