@@ -240,55 +240,60 @@
     }
 
     .drop-area {
-      border: 1.5px dashed var(--opt-bd);
+      border: 1.5px dashed transparent;
       border-radius: 1rem;
-      padding: 14px;
-      transition: border-color 0.15s ease, background 0.15s ease;
+      padding: 0;
+      transition: border-color 0.15s ease, background 0.15s ease, padding 0.15s ease;
     }
     .drop-area.dragover {
       border-color: var(--ac);
       background: var(--ac-bg);
+      padding: 10px;
     }
 
     .folder-box {
       border: 1px solid var(--bd);
       border-radius: 1rem;
-      background: rgba(14, 19, 34, 0.35);
+      background: rgba(14, 19, 34, 0.42);
       margin-bottom: 12px;
       overflow: hidden;
+      transition: border-color 0.16s ease;
     }
-    html.light .folder-box { background: rgba(243, 245, 251, 0.65); }
+    .folder-box:hover { border-color: var(--opt-bd); }
+    html.light .folder-box { background: rgba(243, 245, 251, 0.72); }
     .folder-box:last-child { margin-bottom: 0; }
     .folder-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 10px 14px;
-      background: var(--card);
+      padding: 11px 14px;
+      background: rgba(255, 255, 255, 0.02);
       border-bottom: 1px solid var(--bd);
       flex-wrap: wrap;
     }
     .folder-head-left {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
       cursor: pointer;
       font-weight: 700;
       font-size: 0.92rem;
     }
     .folder-body {
-      padding: 10px;
+      padding: 10px 12px;
     }
     .folder-body.collapsed { display: none; }
 
     .file-row {
       background: var(--opt);
       border: 1px solid var(--opt-bd);
-      border-radius: 0.95rem;
+      border-radius: 0.9rem;
       padding: 12px 14px;
       margin-bottom: 10px;
+      transition: border-color 0.15s ease;
     }
+    .file-row:hover { border-color: var(--ac); }
     .file-row:last-child { margin-bottom: 0; }
 
     .file-row-top {
@@ -360,8 +365,12 @@
     .range-input:focus { border-color: var(--ac); }
 
     .summary-line {
-      margin-top: 12px;
-      font-size: 0.88rem;
+      margin-top: 14px;
+      padding: 9px 14px;
+      border-radius: 0.8rem;
+      background: var(--opt);
+      border: 1px solid var(--bd);
+      font-size: 0.86rem;
       color: var(--tx2);
       font-weight: 500;
     }
@@ -372,11 +381,15 @@
       justify-content: space-between;
       align-items: center;
       gap: 14px;
-      padding: 12px 0;
+      padding: 12px 10px;
+      margin: 0 -10px;
+      border-radius: 0.85rem;
       border-bottom: 1px solid var(--bd);
+      transition: background 0.14s ease;
     }
-    .setting-row:last-child { border-bottom: none; padding-bottom: 0; }
-    .setting-row:first-of-type { padding-top: 4px; }
+    .setting-row:hover { background: rgba(139, 156, 255, 0.05); }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-row:first-of-type { padding-top: 10px; }
 
     .setting-info strong { display: block; font-size: 0.94rem; font-weight: 600; }
     .setting-info small { display: block; font-size: 0.81rem; color: var(--muted); }
@@ -940,9 +953,12 @@
       </div>
 
       <!-- CARD 2: WRONG QUESTIONS BANK -->
-      <div class="card" id="wrongBankCard">
-        <div class="card-head">
-          <h2 style="color:var(--no);" id="wrongBankTitle">Những câu bạn đã sai (0)</h2>
+      <div class="card" id="wrongBankCard" style="border-left: 3px solid var(--no);">
+        <div class="card-head" style="margin-bottom:8px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <h2 style="color:var(--no);">Những câu bạn đã sai</h2>
+            <span class="tag no" id="wrongBankCount">0 câu</span>
+          </div>
           <div id="wrongBankActions" class="hidden" style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" id="btnRetryWrongBank">Làm lại ngay</button>
             <button class="btn btn-sm" id="btnToggleWrongList">📖 Xem & Ôn câu sai</button>
@@ -1023,8 +1039,9 @@
             <strong>Đồng hồ đếm ngược</strong>
             <small>Tự động nộp bài khi hết thời gian</small>
           </div>
-          <div style="display:flex; align-items:center;">
-            <input type="number" class="num-input" id="optMinutes" min="1" max="300" value="45" />
+          <div style="display:flex; align-items:center; gap:8px;">
+            <input type="number" class="num-input" id="optMinutes" min="1" max="300" value="45" style="margin-right:0;" />
+            <span style="font-size:0.84rem; color:var(--muted);">phút</span>
             <label class="switch"><input type="checkbox" id="optTimer" /><span class="slider"></span></label>
           </div>
         </div>
@@ -1336,7 +1353,7 @@
 
     function updateWrongCard() {
       const wrongQs = getSelectedWrongQuestions();
-      $('wrongBankTitle').textContent = `Những câu bạn đã sai (${wrongQs.length} câu)`;
+      $('wrongBankCount').textContent = `${wrongQs.length} câu`;
       if (wrongQs.length === 0) {
         $('wrongBankActions').classList.add('hidden');
         $('wrongBankDrawer').classList.add('hidden');
