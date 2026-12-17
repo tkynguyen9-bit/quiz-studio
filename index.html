@@ -850,7 +850,12 @@
             <p>Chọn file đề, đặt dải câu, rồi làm bài.</p>
           </div>
         </div>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+          <span id="googleSyncDesc" class="hidden" style="font-size:0.78rem; color:var(--ok); font-weight:600;"></span>
+          <button class="btn btn-primary btn-sm" id="btnGoogleLogin" style="height:42px; padding:0 14px; border-radius:0.9rem;">Đăng nhập Google</button>
+          <button class="btn btn-sm hidden" id="btnGoogleSyncNow" style="height:42px; border-radius:0.9rem;" title="Đồng bộ dữ liệu lên Google Drive">🔄 Đồng bộ</button>
+          <button class="btn btn-sm hidden" id="btnGoogleLogout" style="height:42px; border-radius:0.9rem;">Đăng xuất</button>
+          <button class="icon-act hidden" id="btnSetGoogleClient" title="Cài đặt Google Client ID">⚙</button>
           <button class="theme-btn" id="btnBg1" title="Đổi ảnh / video nền">🖼️</button>
           <button class="theme-btn" id="btnTheme1" title="Đổi giao diện Sáng / Tối">☀️</button>
         </div>
@@ -884,23 +889,7 @@
         <div class="summary-line" id="selectionSummary">Sẽ có 0 câu từ 0 file đã chọn.</div>
       </div>
 
-      <!-- CARD 2: GOOGLE SYNC -->
-      <div class="card" id="googleSyncCard">
-        <div class="card-head" style="margin-bottom:6px;">
-          <h2>Đồng bộ Google</h2>
-          <button class="icon-act hidden" id="btnSetGoogleClient" title="Cài đặt Google Client ID">⚙</button>
-        </div>
-        <p id="googleSyncDesc" style="font-size:0.86rem; color:var(--muted); margin-bottom:14px;">
-          Đăng nhập một lần, đề của bạn tự lưu, có mặt trên mọi thiết bị và nhập được từ Google Drive.
-        </p>
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <button class="btn btn-primary" id="btnGoogleLogin">Đăng nhập bằng Google</button>
-          <button class="btn btn-sm hidden" id="btnGoogleSyncNow">🔄 Đồng bộ ngay</button>
-          <button class="btn btn-sm hidden" id="btnGoogleLogout">Đăng xuất</button>
-        </div>
-      </div>
-
-      <!-- CARD 3: WRONG QUESTIONS BANK -->
+      <!-- CARD 2: WRONG QUESTIONS BANK -->
       <div class="card" id="wrongBankCard">
         <div class="card-head">
           <h2 style="color:var(--no);" id="wrongBankTitle">Những câu bạn đã sai (0)</h2>
@@ -2170,9 +2159,12 @@
           ? `https://www.googleapis.com/upload/drive/v3/files/${existingFile.id}?uploadType=multipart`
           : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
         await fetch(uploadUrl, { method: existingFile ? 'PATCH' : 'POST', headers, body: form });
-        $('googleSyncDesc').textContent = `Đã đồng bộ thành công lúc ${new Date().toLocaleTimeString('vi-VN')}!`;
+        $('googleSyncDesc').classList.remove('hidden');
+        $('googleSyncDesc').textContent = `✓ Đã đồng bộ (${new Date().toLocaleTimeString('vi-VN')})`;
       } catch (e) {
-        $('googleSyncDesc').textContent = 'Lỗi đồng bộ Google: ' + e.message;
+        $('googleSyncDesc').classList.remove('hidden');
+        $('googleSyncDesc').textContent = 'Lỗi đồng bộ';
+        alert('Lỗi đồng bộ Google: ' + e.message);
       }
     }
 
@@ -2220,7 +2212,8 @@
       $('btnGoogleLogin').classList.remove('hidden');
       $('btnGoogleSyncNow').classList.add('hidden');
       $('btnGoogleLogout').classList.add('hidden');
-      $('googleSyncDesc').textContent = 'Đăng nhập một lần, đề của bạn tự lưu, có mặt trên mọi thiết bị và nhập được từ Google Drive.';
+      $('googleSyncDesc').classList.add('hidden');
+      $('googleSyncDesc').textContent = '';
     };
 
     // ---- WALLPAPER EVENTS ----
