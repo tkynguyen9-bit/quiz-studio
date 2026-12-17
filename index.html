@@ -249,6 +249,38 @@
       background: var(--ac-bg);
     }
 
+    .folder-box {
+      border: 1px solid var(--bd);
+      border-radius: 1rem;
+      background: rgba(14, 19, 34, 0.35);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    html.light .folder-box { background: rgba(243, 245, 251, 0.65); }
+    .folder-box:last-child { margin-bottom: 0; }
+    .folder-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--card);
+      border-bottom: 1px solid var(--bd);
+      flex-wrap: wrap;
+    }
+    .folder-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+    .folder-body {
+      padding: 10px;
+    }
+    .folder-body.collapsed { display: none; }
+
     .file-row {
       background: var(--opt);
       border: 1px solid var(--opt-bd);
@@ -874,6 +906,7 @@
 
         <div class="toolbar">
           <button class="btn btn-primary" id="btnUpload">＋ Tải file lên</button>
+          <button class="btn" id="btnNewFolder">📁 Thư mục mới</button>
           <button class="btn" id="btnDriveLink">☁️ Từ link Google Drive / Docs</button>
           <input type="file" id="fileInput" accept=".docx,.pdf,.xlsx,.xls,.csv,.txt,.md,.html,.htm,.json,.png,.jpg,.jpeg,.webp" multiple class="hidden" />
         </div>
@@ -1064,6 +1097,7 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
     const DECKS_KEY = 'ontn_decks_v1';
+    const FOLDERS_KEY = 'ontn_folders_v1';
     const WRONG_KEY = 'ontn_wrong_v1';
     const THEME_KEY = 'ontn_theme_v1';
     const BG_KEY = 'ontn_bg_v1';
@@ -1071,6 +1105,8 @@
     const DEFAULT_GOOGLE_CLIENT_ID = '248903445010-vf1cuucj6r3j8ovasksq81idvsfpda31.apps.googleusercontent.com';
     let googleAccessToken = null;
     let googleTokenClient = null;
+    let folders = [];
+    let uploadTargetFolder = 'Chưa phân loại';
 
     let bgCfg = { url: '', type: '', dim: 55, contrast: 100, blur: 2 };
 
@@ -1255,7 +1291,11 @@
       }
     }
 
-    // ---- DECKS ----
+    // ---- DECKS & FOLDERS ----
+    function saveFolders() {
+      try { localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders)); } catch (e) {}
+    }
+
     function saveDecks() {
       try {
         const userDecks = decks.filter(d => !d.preloaded);
@@ -1267,11 +1307,23 @@
       applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
       initBg();
       loadWrong();
+      try {
+        const savedF = JSON.parse(localStorage.getItem(FOLDERS_KEY) || 'null');
+        folders = Array.isArray(savedF) && savedF.length ? savedF : [
+          { name: 'Triết học', collapsed: false },
+          { name: 'Chưa phân loại', collapsed: false }
+        ];
+      } catch (e) {
+        folders = [{ name: 'Triết học', collapsed: false }, { name: 'Chưa phân loại', collapsed: false }];
+      }
+      if (!folders.some(f => f.name === 'Chưa phân loại')) folders.push({ name: 'Chưa phân loại', collapsed: false });
+
       decks = [];
       if (Array.isArray(window.PRELOADED_QUESTIONS) && window.PRELOADED_QUESTIONS.length > 0) {
         decks.push({
           id: 'default-triet-hoc',
           name: 'Triết học Mác – Lênin (Phần 2)',
+          folder: 'Triết học',
           questions: window.PRELOADED_QUESTIONS,
           selected: true,
           range: '',
@@ -1281,7 +1333,11 @@
       try {
         const saved = JSON.parse(localStorage.getItem(DECKS_KEY) || '[]');
         if (Array.isArray(saved)) {
-          saved.forEach(d => decks.push({ ...d, selected: d.selected !== false, range: d.range || '' }));
+          saved.forEach(d => {
+            const fname = d.folder || (/triết/i.test(d.name) ? 'Triết học' : 'Chưa phân loại');
+            if (!folders.some(f => f.name === fname)) folders.push({ name: fname, collapsed: false });
+            decks.push({ ...d, folder: fname, selected: d.selected !== false, range: d.range || '' });
+          });
         }
       } catch (e) {}
       renderDecks();
@@ -1327,49 +1383,129 @@
       box.innerHTML = '';
       $('emptyHint').classList.toggle('hidden', decks.length > 0);
 
-      decks.forEach(d => {
-        const row = document.createElement('div');
-        row.className = 'file-row';
-        row.innerHTML = `
-          <div class="file-row-top">
-            <label class="file-check">
-              <input type="checkbox" ${d.selected ? 'checked' : ''} />
-              <span>${escapeHtml(d.name)}</span>
-              <span class="count-tag">${d.questions.length} câu</span>
-            </label>
+      folders.forEach(folder => {
+        const folderDecks = decks.filter(d => (d.folder || 'Chưa phân loại') === folder.name);
+        const allChecked = folderDecks.length > 0 && folderDecks.every(d => d.selected);
+
+        const fBox = document.createElement('div');
+        fBox.className = 'folder-box';
+        fBox.innerHTML = `
+          <div class="folder-head">
+            <div class="folder-head-left">
+              <input type="checkbox" class="f-check" ${allChecked ? 'checked' : ''} ${folderDecks.length === 0 ? 'disabled' : ''} style="width:16px;height:16px;accent-color:var(--ac);" />
+              <span class="f-toggle">${folder.collapsed ? '▶' : '▼'} 📂 ${escapeHtml(folder.name)}</span>
+              <span class="count-tag">${folderDecks.length} đề</span>
+            </div>
             <div class="row-actions">
-              <button class="icon-act" data-act="rename" title="Đổi tên">✎</button>
-              <button class="icon-act" data-act="docx" title="Xuất Word (.docx)">⬇</button>
-              ${d.preloaded ? '' : '<button class="icon-act del" data-act="del" title="Xóa">🗑</button>'}
+              <button class="btn btn-sm" data-fact="upload" style="padding:4px 9px; font-size:0.76rem;">＋ Tải lên</button>
+              ${folder.name !== 'Chưa phân loại' ? '<button class="icon-act" data-fact="rename" title="Đổi tên thư mục">✎</button><button class="icon-act del" data-fact="del" title="Xóa thư mục">🗑</button>' : ''}
             </div>
           </div>
-          <input type="text" class="range-input" value="${escapeHtml(d.range || '')}" placeholder="Dải câu của file này, vd 1-110, 200-262 (trống = tất cả)" />
+          <div class="folder-body ${folder.collapsed ? 'collapsed' : ''}"></div>
         `;
 
-        row.querySelector('input[type="checkbox"]').onchange = (e) => {
-          d.selected = e.target.checked;
+        fBox.querySelector('.f-check').onchange = (e) => {
+          folderDecks.forEach(d => { d.selected = e.target.checked; });
           saveDecks();
-          updateSummary();
+          renderDecks();
         };
-        row.querySelector('.range-input').oninput = (e) => {
-          d.range = e.target.value;
-          saveDecks();
-          updateSummary();
+        fBox.querySelector('.f-toggle').onclick = () => {
+          folder.collapsed = !folder.collapsed;
+          saveFolders();
+          renderDecks();
         };
-        row.querySelector('[data-act="rename"]').onclick = () => {
-          const n = prompt('Đổi tên bộ đề:', d.name);
-          if (n && n.trim()) { d.name = n.trim(); saveDecks(); renderDecks(); }
+        fBox.querySelector('[data-fact="upload"]').onclick = () => {
+          uploadTargetFolder = folder.name;
+          $('fileInput').click();
         };
-        row.querySelector('[data-act="docx"]').onclick = () => exportToDocx(d.name, d.questions);
-        const delBtn = row.querySelector('[data-act="del"]');
-        if (delBtn) {
-          delBtn.onclick = () => {
-            decks = decks.filter(x => x.id !== d.id);
-            saveDecks();
-            renderDecks();
+        const renF = fBox.querySelector('[data-fact="rename"]');
+        if (renF) {
+          renF.onclick = () => {
+            const n = prompt('Đổi tên thư mục:', folder.name);
+            if (!n || !n.trim() || n.trim() === folder.name) return;
+            const nn = n.trim();
+            if (folders.some(f => f.name === nn)) return alert('Tên thư mục đã tồn tại.');
+            decks.forEach(d => { if (d.folder === folder.name) d.folder = nn; });
+            folder.name = nn;
+            saveFolders(); saveDecks(); renderDecks();
           };
         }
-        box.appendChild(row);
+        const delF = fBox.querySelector('[data-fact="del"]');
+        if (delF) {
+          delF.onclick = () => {
+            if (!confirm(`Xóa thư mục "${folder.name}"? Các đề bên trong sẽ chuyển về "Chưa phân loại".`)) return;
+            decks.forEach(d => { if (d.folder === folder.name) d.folder = 'Chưa phân loại'; });
+            folders = folders.filter(f => f.name !== folder.name);
+            saveFolders(); saveDecks(); renderDecks();
+          };
+        }
+
+        const body = fBox.querySelector('.folder-body');
+        if (folderDecks.length === 0) {
+          body.innerHTML = '<div style="font-size:0.82rem; color:var(--muted); padding:6px 4px;">Chưa có đề nào trong khay này.</div>';
+        } else {
+          folderDecks.forEach(d => {
+            const row = document.createElement('div');
+            row.className = 'file-row';
+            row.innerHTML = `
+              <div class="file-row-top">
+                <label class="file-check">
+                  <input type="checkbox" ${d.selected ? 'checked' : ''} />
+                  <span>${escapeHtml(d.name)}</span>
+                  <span class="count-tag">${d.questions.length} câu</span>
+                </label>
+                <div class="row-actions">
+                  <button class="icon-act" data-act="move" title="Chuyển thư mục">📁</button>
+                  <button class="icon-act" data-act="rename" title="Đổi tên">✎</button>
+                  <button class="icon-act" data-act="docx" title="Xuất Word (.docx)">⬇</button>
+                  ${d.preloaded ? '' : '<button class="icon-act del" data-act="del" title="Xóa">🗑</button>'}
+                </div>
+              </div>
+              <input type="text" class="range-input" value="${escapeHtml(d.range || '')}" placeholder="Dải câu của file này, vd 1-110, 200-262 (trống = tất cả)" />
+            `;
+
+            row.querySelector('input[type="checkbox"]').onchange = (e) => {
+              d.selected = e.target.checked;
+              saveDecks();
+              renderDecks();
+            };
+            row.querySelector('.range-input').oninput = (e) => {
+              d.range = e.target.value;
+              saveDecks();
+              updateSummary();
+            };
+            row.querySelector('[data-act="move"]').onclick = () => {
+              const names = folders.map((f, i) => `${i + 1}. ${f.name}`).join('\n');
+              const pick = prompt(`Chọn tên hoặc số thư mục muốn chuyển "${d.name}" tới:\n${names}`, d.folder || 'Chưa phân loại');
+              if (!pick || !pick.trim()) return;
+              const p = pick.trim();
+              let target = /^\d+$/.test(p) ? folders[parseInt(p, 10) - 1]?.name : p;
+              if (!target) return;
+              if (!folders.some(f => f.name === target)) {
+                folders.push({ name: target, collapsed: false });
+                saveFolders();
+              }
+              d.folder = target;
+              saveDecks();
+              renderDecks();
+            };
+            row.querySelector('[data-act="rename"]').onclick = () => {
+              const n = prompt('Đổi tên bộ đề:', d.name);
+              if (n && n.trim()) { d.name = n.trim(); saveDecks(); renderDecks(); }
+            };
+            row.querySelector('[data-act="docx"]').onclick = () => exportToDocx(d.name, d.questions);
+            const delBtn = row.querySelector('[data-act="del"]');
+            if (delBtn) {
+              delBtn.onclick = () => {
+                decks = decks.filter(x => x.id !== d.id);
+                saveDecks();
+                renderDecks();
+              };
+            }
+            body.appendChild(row);
+          });
+        }
+        box.appendChild(fBox);
       });
       updateSummary();
     }
@@ -1695,6 +1831,7 @@
             decks.push({
               id: 'deck-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
               name: file.name.replace(/\.[^.]+$/, ''),
+              folder: uploadTargetFolder || 'Chưa phân loại',
               questions: qs,
               selected: true,
               range: '',
@@ -2021,7 +2158,16 @@
     }
 
     // ---- EVENTS ----
-    $('btnUpload').onclick = () => $('fileInput').click();
+    $('btnUpload').onclick = () => { uploadTargetFolder = 'Chưa phân loại'; $('fileInput').click(); };
+    $('btnNewFolder').onclick = () => {
+      const name = prompt('Nhập tên thư mục / môn học mới (VD: Kinh tế chính trị, Pháp luật đại cương...):');
+      if (!name || !name.trim()) return;
+      const n = name.trim();
+      if (folders.some(f => f.name === n)) return alert('Thư mục này đã tồn tại.');
+      folders.unshift({ name: n, collapsed: false });
+      saveFolders();
+      renderDecks();
+    };
     $('btnDriveLink').onclick = () => {
       const link = prompt('Dán link Google Drive / Google Docs / Google Sheets (đã bật chia sẻ công khai):');
       if (link) importFromDriveUrl(link);
