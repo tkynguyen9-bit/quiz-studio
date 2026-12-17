@@ -2,7 +2,9 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://corsproxy.io https://api.allorigins.win https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; frame-src https://accounts.google.com;" />
   <meta name="google-site-verification" content="8a9Ov1WXP-3ISSmHWk26gc2kxXl_orCp2qlqrUeJ7Y4" />
   <title>Quiz Studio</title>
   <link rel="icon" href="logo.jpg" />
@@ -900,6 +902,48 @@
       .strip-palette { display: flex; }
     }
 
+    @media (max-width: 640px) {
+      .wrap { padding: 14px 12px 84px; }
+      .top-header { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 16px; }
+      .top-header h1 { font-size: 1.35rem; }
+      .brand-logo { width: 38px; height: 38px; }
+      .card { padding: 15px 13px; border-radius: 1rem; margin-bottom: 12px; }
+      .card-head { gap: 8px; }
+      .card-head h2 { font-size: 0.98rem; }
+      .toolbar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      #btnDriveLink { grid-column: span 2; }
+      .btn { min-height: 42px; font-size: 0.88rem; padding: 9px 12px; }
+      .btn-sm { min-height: 36px; padding: 6px 10px; font-size: 0.8rem; }
+      .icon-act { width: 34px; height: 34px; }
+      .range-input, .ed-opt-inp, .ed-textarea, .num-input { font-size: 16px; }
+      .file-row { padding: 11px; }
+      .file-row-top { flex-direction: column; align-items: flex-start; gap: 8px; }
+      .row-actions { width: 100%; justify-content: flex-end; }
+      .setting-row { padding: 12px 6px; margin: 0 -6px; }
+      .quiz-topbar { padding: 10px 12px; border-radius: 0.95rem; }
+      .mini-bar { width: 80px; }
+      .q-text { font-size: 1.02rem; }
+      .opt-btn { padding: 13px 12px; font-size: 0.94rem; min-height: 52px; }
+      .pal-btn { min-width: 40px; height: 40px; font-size: 0.86rem; }
+      .quiz-nav {
+        position: fixed;
+        left: 0; right: 0; bottom: 0;
+        z-index: 40;
+        margin: 0;
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+        background: var(--card);
+        border-top: 1px solid var(--bd);
+        box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.28);
+        flex-wrap: nowrap;
+      }
+      .quiz-nav .btn { flex: 1; padding: 10px 8px; font-size: 0.84rem; }
+      .modal-backdrop { padding: 8px; align-items: flex-end; }
+      .modal-box, .editor-box { max-height: 92vh; padding: 16px 14px; border-radius: 1.15rem; }
+      .stats-3 { gap: 8px; }
+      .stat-card .n { font-size: 1.25rem; }
+      .hero-score .big { font-size: 2.3rem; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; }
     }
@@ -1325,6 +1369,25 @@
     let remainingSec = 0;
     let quizStartTime = 0;
     let resFilter = 'all';
+
+    // ---- SECURITY HELPERS ----
+    function isSafeMediaUrl(url) {
+      if (!url || typeof url !== 'string') return false;
+      const u = url.trim();
+      return /^https?:\/\//i.test(u) || /^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(u) || /^blob:/i.test(u);
+    }
+
+    function sanitizeQuestions(arr) {
+      if (!Array.isArray(arr)) return [];
+      return arr
+        .filter(q => q && typeof q.question === 'string' && Array.isArray(q.options) && q.options.length >= 2)
+        .map((q, idx) => ({
+          id: Number.isFinite(Number(q.id)) ? parseInt(q.id, 10) : idx + 1,
+          question: String(q.question).slice(0, 2000).trim(),
+          options: q.options.slice(0, 6).map(o => String(o ?? '').slice(0, 1000).trim()),
+          answer: Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length ? q.answer : -1
+        }));
+    }
 
     const $ = (id) => document.getElementById(id);
 
@@ -2016,11 +2079,15 @@
       if (!files.length) return;
       $('parseStatus').classList.remove('hidden');
       for (const file of files) {
+        if (file.size > 25 * 1024 * 1024) {
+          alert(`File "${file.name}" vượt quá giới hạn 25 MB.`);
+          continue;
+        }
         const low = file.name.toLowerCase();
         $('parseStatus').textContent = `Đang xử lý ${file.name}...`;
         try {
           let qs = [];
-          if (low.endsWith('.json')) qs = JSON.parse(await file.text());
+          if (low.endsWith('.json')) qs = sanitizeQuestions(JSON.parse(await file.text()));
           else if (low.endsWith('.docx')) qs = await parseDocxFile(file);
           else if (low.endsWith('.pdf')) qs = await parsePdfFile(file);
           else if (low.endsWith('.xlsx') || low.endsWith('.xls') || low.endsWith('.csv')) qs = await parseExcelFile(file);
@@ -2729,6 +2796,9 @@
     $('btnApplyBgUrl').onclick = () => {
       const url = $('bgUrlInput').value.trim();
       if (!url) return;
+      if (!isSafeMediaUrl(url)) {
+        return alert('URL không hợp lệ. Chỉ chấp nhận link https:// hoặc http://.');
+      }
       bgCfg.url = url;
       bgCfg.type = /\.(mp4|webm|ogg)(\?|$)/i.test(url) ? 'video' : 'image';
       saveBgCfg();
