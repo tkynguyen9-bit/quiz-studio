@@ -1039,27 +1039,6 @@
 
       <div class="setting-row">
         <div class="setting-info">
-          <strong>Số câu muốn làm</strong>
-          <small>Lấy ngẫu nhiên hoặc theo thứ tự</small>
-        </div>
-        <div style="display:flex; align-items:center; gap:8px;">
-          <select id="optLimitSelect" class="num-input" style="width:auto; margin-right:0; text-align:left; padding:6px 10px;">
-            <option value="all">Tất cả</option>
-            <option value="10">10 câu</option>
-            <option value="20">20 câu</option>
-            <option value="30">30 câu</option>
-            <option value="40">40 câu</option>
-            <option value="50">50 câu</option>
-            <option value="60">60 câu</option>
-            <option value="100">100 câu</option>
-            <option value="custom">Tự nhập</option>
-          </select>
-          <input type="number" class="num-input hidden" id="optLimitCustom" min="1" max="9999" value="25" style="margin-right:0;" />
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-info">
           <strong>Đảo thứ tự câu hỏi</strong>
           <small>Xáo trộn ngẫu nhiên các câu</small>
         </div>
@@ -1204,7 +1183,24 @@
             </div>
 
             <div id="parseStatus" class="hidden" style="margin-top:12px; font-size:0.86rem; color:var(--ac);"></div>
-            <div class="summary-line" id="selectionSummary">Sẽ có 0 câu từ 0 file đã chọn.</div>
+            <div class="summary-line" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <span id="selectionSummary">Sẽ có 0 câu từ 0 file đã chọn.</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:0.82rem; color:var(--muted);">Số câu làm:</span>
+                <select id="optLimitSelect" class="num-input" style="width:auto; margin-right:0; text-align:left; padding:5px 10px; font-size:0.85rem;">
+                  <option value="all">Tất cả</option>
+                  <option value="10">10 câu</option>
+                  <option value="20">20 câu</option>
+                  <option value="30">30 câu</option>
+                  <option value="40">40 câu</option>
+                  <option value="50">50 câu</option>
+                  <option value="60">60 câu</option>
+                  <option value="100">100 câu</option>
+                  <option value="custom">Tự nhập</option>
+                </select>
+                <input type="number" class="num-input hidden" id="optLimitCustom" min="1" max="9999" value="25" style="width:68px; margin-right:0; padding:5px 8px; font-size:0.85rem;" />
+              </div>
+            </div>
             <div style="display:flex; gap:10px; margin-top:14px;">
               <button class="btn btn-primary btn-full" id="btnStart" style="flex:1;">Bắt đầu làm bài</button>
               <button class="btn" id="btnOpenSettings2" title="Cài đặt làm bài" style="padding:0 16px;">⚙️ Cài đặt</button>
