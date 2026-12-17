@@ -14,6 +14,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="questions.js"></script>
+  <script src="questions_300.js"></script>
   <style>
     :root {
       --bg: #0e1322;
@@ -1326,6 +1327,17 @@
           folder: 'Triết học',
           questions: window.PRELOADED_QUESTIONS,
           selected: true,
+          range: '',
+          preloaded: true
+        });
+      }
+      if (Array.isArray(window.PRELOADED_QUESTIONS_300) && window.PRELOADED_QUESTIONS_300.length > 0) {
+        decks.push({
+          id: 'default-triet-hoc-300',
+          name: 'Triết 300 câu có đáp án',
+          folder: 'Triết học',
+          questions: window.PRELOADED_QUESTIONS_300,
+          selected: false,
           range: '',
           preloaded: true
         });
