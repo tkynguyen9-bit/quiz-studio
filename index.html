@@ -1203,6 +1203,29 @@
           <button class="btn" id="btnOpenSettings2" title="Cài đặt làm bài" style="padding:0 16px;">⚙️ Cài đặt</button>
         </div>
       </div>
+
+      <!-- CARD 2: WRONG QUESTIONS BANK -->
+      <div class="card" id="wrongBankCard" style="border-left: 3px solid var(--no);">
+        <div class="card-head" style="margin-bottom:8px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <h2 style="color:var(--no);">Những câu bạn đã sai</h2>
+            <span class="tag no" id="wrongBankCount">0 câu</span>
+          </div>
+          <div id="wrongBankActions" class="hidden" style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="btnRetryWrongBank">Làm lại ngay</button>
+            <button class="btn btn-sm" id="btnToggleWrongList">📖 Xem & Ôn câu sai</button>
+            <button class="btn btn-sm" id="btnExportWrongDocx">Xuất Word (.docx)</button>
+            <button class="btn btn-sm" id="btnClearWrongBank">Xóa tất cả</button>
+          </div>
+        </div>
+        <p id="wrongBankEmpty" style="font-size:0.86rem; color:var(--muted);">
+          Chưa có câu sai nào — các câu bạn làm sai sẽ tự động lưu tại đây để bạn ôn tập và làm lại dễ dàng.
+        </p>
+        <div id="wrongBankDrawer" class="hidden" style="margin-top:12px;">
+          <input type="text" class="range-input" id="wrongSearch" style="margin-top:0; margin-bottom:12px;" placeholder="Tìm kiếm nhanh trong các câu đã sai..." />
+          <div id="wrongBankList" style="max-height:420px; overflow-y:auto; padding-right:4px;"></div>
+        </div>
+      </div>
     </section>
 
     <!-- QUIZ SCREEN -->
@@ -1530,7 +1553,19 @@
       });
     }
 
-    function updateWrongCard() {}
+    function updateWrongCard() {
+      const wrongQs = getSelectedWrongQuestions();
+      $('wrongBankCount').textContent = `${wrongQs.length} câu`;
+      if (wrongQs.length === 0) {
+        $('wrongBankActions').classList.add('hidden');
+        $('wrongBankDrawer').classList.add('hidden');
+        $('wrongBankEmpty').classList.remove('hidden');
+      } else {
+        $('wrongBankActions').classList.remove('hidden');
+        $('wrongBankEmpty').classList.add('hidden');
+        renderWrongList();
+      }
+    }
 
     // ---- DECKS & FOLDERS ----
     function saveFolders() {
@@ -2493,7 +2528,26 @@
     $('btnResBackHome').onclick = goHome;
     $('btnBackHome').onclick = goHome;
 
-    // Wrong bank card removed from homepage; retry wrong remains on Result screen.
+    $('btnRetryWrongBank').onclick = () => {
+      const w = getSelectedWrongQuestions();
+      if (w.length) startQuiz(w);
+    };
+    $('btnToggleWrongList').onclick = () => {
+      const d = $('wrongBankDrawer');
+      d.classList.toggle('hidden');
+      $('btnToggleWrongList').textContent = d.classList.contains('hidden') ? '📖 Xem & Ôn câu sai' : 'Ẩn danh sách';
+      if (!d.classList.contains('hidden')) renderWrongList();
+    };
+    $('wrongSearch').oninput = renderWrongList;
+    $('btnExportWrongDocx').onclick = () => {
+      const w = getSelectedWrongQuestions();
+      if (w.length) exportToDocx('Cau-da-lam-sai', w);
+    };
+    $('btnClearWrongBank').onclick = () => {
+      decks.filter(d => d.selected).forEach(d => { wrongMap[d.id] = []; });
+      saveWrong();
+      updateWrongCard();
+    };
 
     $('btnExportDocx').onclick = () => { const { pool } = getSelectedPool(); if (pool.length) exportToDocx('Bo-de-trac-nghiem', pool); };
     $('btnExportPdf').onclick = () => { const { pool } = getSelectedPool(); if (pool.length) exportToPdf('Bo-de-trac-nghiem', pool); };
