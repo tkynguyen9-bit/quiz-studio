@@ -126,27 +126,12 @@
     }
 
     .wrap {
-      max-width: 1120px;
+      max-width: 840px;
       margin: 0 auto;
-      padding: 20px 18px 64px;
+      padding: 20px 16px 64px;
     }
 
-    .setup-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
-      gap: 18px;
-      align-items: start;
-    }
-
-    .setup-right {
-      position: sticky;
-      top: 18px;
-    }
-
-    @media (max-width: 900px) {
-      .setup-grid { grid-template-columns: 1fr; }
-      .setup-right { position: static; }
-    }
+    .wrap.wide { max-width: 1120px; }
 
     /* HEADER */
     .top-header {
@@ -1155,82 +1140,53 @@
         </div>
       </div>
 
-      <div class="setup-grid">
-        <div class="setup-left">
-          <!-- CARD 1: EXAM LIBRARY -->
-          <div class="card">
-            <div class="card-head">
-              <h2>Thư viện đề của bạn</h2>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button class="btn btn-sm" id="btnExportDocx">Xuất Word (.docx)</button>
-                <button class="btn btn-sm" id="btnExportPdf">Xuất PDF</button>
-                <button class="btn btn-sm" id="btnExportTxt">Xuất TXT</button>
-              </div>
-            </div>
-
-            <div class="toolbar">
-              <button class="btn btn-primary" id="btnUpload">＋ Tải file lên</button>
-              <button class="btn" id="btnNewFolder">📁 Thư mục mới</button>
-              <button class="btn" id="btnDriveLink">☁️ Từ link Google Drive / Docs</button>
-              <input type="file" id="fileInput" accept=".docx,.pdf,.xlsx,.xls,.csv,.txt,.md,.html,.htm,.json,.png,.jpg,.jpeg,.webp" multiple class="hidden" />
-            </div>
-
-            <div class="drop-area" id="dropArea">
-              <div id="deckList"></div>
-              <p id="emptyHint" class="hidden" style="text-align:center; color:var(--muted); font-size:0.9rem; padding:16px 0;">
-                Kéo thả file Word (.docx), PDF, Excel (.xlsx/.csv), Ảnh (.png/.jpg), TXT, HTML hoặc JSON vào đây.
-              </p>
-            </div>
-
-            <div id="parseStatus" class="hidden" style="margin-top:12px; font-size:0.86rem; color:var(--ac);"></div>
-            <div class="summary-line" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-              <span id="selectionSummary">Sẽ có 0 câu từ 0 file đã chọn.</span>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="font-size:0.82rem; color:var(--muted);">Số câu làm:</span>
-                <select id="optLimitSelect" class="num-input" style="width:auto; margin-right:0; text-align:left; padding:5px 10px; font-size:0.85rem;">
-                  <option value="all">Tất cả</option>
-                  <option value="10">10 câu</option>
-                  <option value="20">20 câu</option>
-                  <option value="30">30 câu</option>
-                  <option value="40">40 câu</option>
-                  <option value="50">50 câu</option>
-                  <option value="60">60 câu</option>
-                  <option value="100">100 câu</option>
-                  <option value="custom">Tự nhập</option>
-                </select>
-                <input type="number" class="num-input hidden" id="optLimitCustom" min="1" max="9999" value="25" style="width:68px; margin-right:0; padding:5px 8px; font-size:0.85rem;" />
-              </div>
-            </div>
-            <div style="display:flex; gap:10px; margin-top:14px;">
-              <button class="btn btn-primary btn-full" id="btnStart" style="flex:1;">Bắt đầu làm bài</button>
-              <button class="btn" id="btnOpenSettings2" title="Cài đặt làm bài" style="padding:0 16px;">⚙️ Cài đặt</button>
-            </div>
+      <!-- CARD 1: EXAM LIBRARY -->
+      <div class="card">
+        <div class="card-head">
+          <h2>Thư viện đề của bạn</h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-sm" id="btnExportDocx">Xuất Word (.docx)</button>
+            <button class="btn btn-sm" id="btnExportPdf">Xuất PDF</button>
+            <button class="btn btn-sm" id="btnExportTxt">Xuất TXT</button>
           </div>
         </div>
 
-        <div class="setup-right">
-          <!-- CARD 2: WRONG QUESTIONS BANK -->
-          <div class="card" id="wrongBankCard" style="border-left: 3px solid var(--no); margin-bottom:0;">
-            <div class="card-head" style="margin-bottom:8px;">
-              <div style="display:flex; align-items:center; gap:8px;">
-                <h2 style="color:var(--no);">Những câu bạn đã sai</h2>
-                <span class="tag no" id="wrongBankCount">0 câu</span>
-              </div>
-              <div id="wrongBankActions" class="hidden" style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button class="btn btn-primary btn-sm" id="btnRetryWrongBank">Làm lại ngay</button>
-                <button class="btn btn-sm" id="btnToggleWrongList">📖 Xem & Ôn câu sai</button>
-                <button class="btn btn-sm" id="btnExportWrongDocx">Xuất Word (.docx)</button>
-                <button class="btn btn-sm" id="btnClearWrongBank">Xóa tất cả</button>
-              </div>
-            </div>
-            <p id="wrongBankEmpty" style="font-size:0.86rem; color:var(--muted);">
-              Chưa có câu sai nào — các câu bạn làm sai sẽ tự động lưu tại đây để bạn ôn tập và làm lại dễ dàng.
-            </p>
-            <div id="wrongBankDrawer" class="hidden" style="margin-top:12px;">
-              <input type="text" class="range-input" id="wrongSearch" style="margin-top:0; margin-bottom:12px;" placeholder="Tìm kiếm nhanh trong các câu đã sai..." />
-              <div id="wrongBankList" style="max-height:420px; overflow-y:auto; padding-right:4px;"></div>
-            </div>
+        <div class="toolbar">
+          <button class="btn btn-primary" id="btnUpload">＋ Tải file lên</button>
+          <button class="btn" id="btnNewFolder">📁 Thư mục mới</button>
+          <button class="btn" id="btnDriveLink">☁️ Từ link Google Drive / Docs</button>
+          <input type="file" id="fileInput" accept=".docx,.pdf,.xlsx,.xls,.csv,.txt,.md,.html,.htm,.json,.png,.jpg,.jpeg,.webp" multiple class="hidden" />
+        </div>
+
+        <div class="drop-area" id="dropArea">
+          <div id="deckList"></div>
+          <p id="emptyHint" class="hidden" style="text-align:center; color:var(--muted); font-size:0.9rem; padding:16px 0;">
+            Kéo thả file Word (.docx), PDF, Excel (.xlsx/.csv), Ảnh (.png/.jpg), TXT, HTML hoặc JSON vào đây.
+          </p>
+        </div>
+
+        <div id="parseStatus" class="hidden" style="margin-top:12px; font-size:0.86rem; color:var(--ac);"></div>
+        <div class="summary-line" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <span id="selectionSummary">Sẽ có 0 câu từ 0 file đã chọn.</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:0.82rem; color:var(--muted);">Số câu làm:</span>
+            <select id="optLimitSelect" class="num-input" style="width:auto; margin-right:0; text-align:left; padding:5px 10px; font-size:0.85rem;">
+              <option value="all">Tất cả</option>
+              <option value="10">10 câu</option>
+              <option value="20">20 câu</option>
+              <option value="30">30 câu</option>
+              <option value="40">40 câu</option>
+              <option value="50">50 câu</option>
+              <option value="60">60 câu</option>
+              <option value="100">100 câu</option>
+              <option value="custom">Tự nhập</option>
+            </select>
+            <input type="number" class="num-input hidden" id="optLimitCustom" min="1" max="9999" value="25" style="width:68px; margin-right:0; padding:5px 8px; font-size:0.85rem;" />
           </div>
+        </div>
+        <div style="display:flex; gap:10px; margin-top:14px;">
+          <button class="btn btn-primary btn-full" id="btnStart" style="flex:1;">Bắt đầu làm bài</button>
+          <button class="btn" id="btnOpenSettings2" title="Cài đặt làm bài" style="padding:0 16px;">⚙️ Cài đặt</button>
         </div>
       </div>
     </section>
@@ -1560,19 +1516,7 @@
       });
     }
 
-    function updateWrongCard() {
-      const wrongQs = getSelectedWrongQuestions();
-      $('wrongBankCount').textContent = `${wrongQs.length} câu`;
-      if (wrongQs.length === 0) {
-        $('wrongBankActions').classList.add('hidden');
-        $('wrongBankDrawer').classList.add('hidden');
-        $('wrongBankEmpty').classList.remove('hidden');
-      } else {
-        $('wrongBankActions').classList.remove('hidden');
-        $('wrongBankEmpty').classList.add('hidden');
-        renderWrongList();
-      }
-    }
+    function updateWrongCard() {}
 
     // ---- DECKS & FOLDERS ----
     function saveFolders() {
@@ -2533,26 +2477,7 @@
     $('btnResBackHome').onclick = goHome;
     $('btnBackHome').onclick = goHome;
 
-    $('btnRetryWrongBank').onclick = () => {
-      const w = getSelectedWrongQuestions();
-      if (w.length) startQuiz(w);
-    };
-    $('btnToggleWrongList').onclick = () => {
-      const d = $('wrongBankDrawer');
-      d.classList.toggle('hidden');
-      $('btnToggleWrongList').textContent = d.classList.contains('hidden') ? '📖 Xem & Ôn câu sai' : 'Ẩn danh sách';
-      if (!d.classList.contains('hidden')) renderWrongList();
-    };
-    $('wrongSearch').oninput = renderWrongList;
-    $('btnExportWrongDocx').onclick = () => {
-      const w = getSelectedWrongQuestions();
-      if (w.length) exportToDocx('Cau-da-lam-sai', w);
-    };
-    $('btnClearWrongBank').onclick = () => {
-      decks.filter(d => d.selected).forEach(d => { wrongMap[d.id] = []; });
-      saveWrong();
-      updateWrongCard();
-    };
+    // Wrong bank card removed from homepage; retry wrong remains on Result screen.
 
     $('btnExportDocx').onclick = () => { const { pool } = getSelectedPool(); if (pool.length) exportToDocx('Bo-de-trac-nghiem', pool); };
     $('btnExportPdf').onclick = () => { const { pool } = getSelectedPool(); if (pool.length) exportToPdf('Bo-de-trac-nghiem', pool); };
