@@ -64,10 +64,62 @@
     body {
       font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
       background: var(--bg);
+      background-image: radial-gradient(820px 380px at 50% -110px, rgba(139, 156, 255, 0.13), transparent 70%);
+      background-attachment: fixed;
       color: var(--tx);
       min-height: 100vh;
       line-height: 1.55;
       transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    html.light body {
+      background-image: radial-gradient(820px 380px at 50% -110px, rgba(70, 86, 216, 0.08), transparent 70%);
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--opt-bd); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--ac); }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 0.9rem;
+      object-fit: cover;
+      border: 1px solid var(--bd);
+      box-shadow: 0 4px 14px rgba(139, 156, 255, 0.2);
+    }
+
+    .wrong-item {
+      background: var(--opt);
+      border: 1px solid var(--opt-bd);
+      border-left: 3px solid var(--no);
+      border-radius: 0.9rem;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+    }
+    .wrong-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .wrong-ans {
+      margin-top: 8px;
+      padding: 7px 10px;
+      border-radius: 0.65rem;
+      background: var(--ok-bg);
+      color: var(--ok);
+      font-size: 0.88rem;
+      font-weight: 600;
     }
 
     .wrap {
@@ -791,9 +843,12 @@
     <!-- SETUP SCREEN -->
     <section id="setupScreen">
       <div class="top-header">
-        <div>
-          <h1>Quiz Studio</h1>
-          <p>Chọn file đề, đặt dải câu, rồi làm bài.</p>
+        <div class="brand-row">
+          <img src="logo.jpg" alt="Quiz Studio" class="brand-logo" onerror="this.style.display='none'" />
+          <div>
+            <h1>Quiz Studio</h1>
+            <p>Chọn file đề, đặt dải câu, rồi làm bài.</p>
+          </div>
         </div>
         <div style="display:flex; gap:8px;">
           <button class="theme-btn" id="btnBg1" title="Đổi ảnh / video nền">🖼️</button>
@@ -846,18 +901,23 @@
       </div>
 
       <!-- CARD 3: WRONG QUESTIONS BANK -->
-      <div class="card hidden" id="wrongBankCard">
+      <div class="card" id="wrongBankCard">
         <div class="card-head">
-          <h2 style="color:var(--no);" id="wrongBankTitle">Câu bạn đã làm sai (0)</h2>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <h2 style="color:var(--no);" id="wrongBankTitle">Những câu bạn đã sai (0)</h2>
+          <div id="wrongBankActions" class="hidden" style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" id="btnRetryWrongBank">Làm lại ngay</button>
-            <button class="btn btn-sm" id="btnExportWrongDocx">Xuất Word câu sai</button>
-            <button class="btn btn-sm" id="btnClearWrongBank">Xóa danh sách</button>
+            <button class="btn btn-sm" id="btnToggleWrongList">📖 Xem & Ôn câu sai</button>
+            <button class="btn btn-sm" id="btnExportWrongDocx">Xuất Word (.docx)</button>
+            <button class="btn btn-sm" id="btnClearWrongBank">Xóa tất cả</button>
           </div>
         </div>
-        <p style="font-size:0.84rem; color:var(--muted);">
-          Tự động lưu các câu bạn làm sai từ các đề đang chọn. Làm đúng lại hệ thống sẽ tự gỡ khỏi danh sách.
+        <p id="wrongBankEmpty" style="font-size:0.86rem; color:var(--muted);">
+          Chưa có câu sai nào — các câu bạn làm sai sẽ tự động lưu tại đây để bạn ôn tập và làm lại dễ dàng.
         </p>
+        <div id="wrongBankDrawer" class="hidden" style="margin-top:12px;">
+          <input type="text" class="range-input" id="wrongSearch" style="margin-top:0; margin-bottom:12px;" placeholder="Tìm kiếm nhanh trong các câu đã sai..." />
+          <div id="wrongBankList" style="max-height:420px; overflow-y:auto; padding-right:4px;"></div>
+        </div>
       </div>
 
       <!-- CARD 3: QUIZ SETTINGS -->
@@ -1153,19 +1213,56 @@
       decks.filter(d => d.selected).forEach(d => {
         const set = new Set(Array.isArray(wrongMap[d.id]) ? wrongMap[d.id] : []);
         d.questions.forEach(q => {
-          if (set.has(q.id)) list.push({ ...q, deckId: d.id });
+          if (set.has(q.id)) list.push({ ...q, deckId: d.id, deckName: d.name });
         });
       });
       return list;
     }
 
+    function renderWrongList() {
+      const wrongQs = getSelectedWrongQuestions();
+      const kw = ($('wrongSearch')?.value || '').trim().toLowerCase();
+      const filtered = kw
+        ? wrongQs.filter(q => (q.question + ' ' + q.options.join(' ')).toLowerCase().includes(kw) || String(q.id).includes(kw))
+        : wrongQs;
+
+      const letters = ['A', 'B', 'C', 'D'];
+      const box = $('wrongBankList');
+      if (!box) return;
+      if (filtered.length === 0) {
+        box.innerHTML = '<p style="text-align:center; color:var(--muted); font-size:0.86rem; padding:14px 0;">Không tìm thấy câu sai phù hợp.</p>';
+        return;
+      }
+      box.innerHTML = filtered.map(q => `
+        <div class="wrong-item">
+          <div class="wrong-item-head">
+            <span><strong>Câu #${q.id}</strong> • ${escapeHtml(q.deckName || '')}</span>
+            <button class="btn btn-sm" data-master-deck="${escapeHtml(q.deckId)}" data-master-id="${q.id}" style="padding:3px 9px; font-size:0.76rem;">✓ Đã thuộc</button>
+          </div>
+          <div style="font-weight:600; font-size:0.93rem;">${escapeHtml(q.question)}</div>
+          <div class="wrong-ans">Đáp án đúng: ${q.answer >= 0 ? letters[q.answer] + '. ' + escapeHtml(q.options[q.answer]) : 'Chưa có đáp án'}</div>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('[data-master-id]').forEach(btn => {
+        btn.onclick = () => {
+          recordResult(btn.dataset.masterDeck, parseInt(btn.dataset.masterId, 10), true);
+          updateWrongCard();
+        };
+      });
+    }
+
     function updateWrongCard() {
       const wrongQs = getSelectedWrongQuestions();
+      $('wrongBankTitle').textContent = `Những câu bạn đã sai (${wrongQs.length} câu)`;
       if (wrongQs.length === 0) {
-        $('wrongBankCard').classList.add('hidden');
+        $('wrongBankActions').classList.add('hidden');
+        $('wrongBankDrawer').classList.add('hidden');
+        $('wrongBankEmpty').classList.remove('hidden');
       } else {
-        $('wrongBankCard').classList.remove('hidden');
-        $('wrongBankTitle').textContent = `Câu bạn đã làm sai (${wrongQs.length} câu)`;
+        $('wrongBankActions').classList.remove('hidden');
+        $('wrongBankEmpty').classList.add('hidden');
+        renderWrongList();
       }
     }
 
@@ -1988,6 +2085,13 @@
       const w = getSelectedWrongQuestions();
       if (w.length) startQuiz(w);
     };
+    $('btnToggleWrongList').onclick = () => {
+      const d = $('wrongBankDrawer');
+      d.classList.toggle('hidden');
+      $('btnToggleWrongList').textContent = d.classList.contains('hidden') ? '📖 Xem & Ôn câu sai' : 'Ẩn danh sách';
+      if (!d.classList.contains('hidden')) renderWrongList();
+    };
+    $('wrongSearch').oninput = renderWrongList;
     $('btnExportWrongDocx').onclick = () => {
       const w = getSelectedWrongQuestions();
       if (w.length) exportToDocx('Cau-da-lam-sai', w);
