@@ -1245,6 +1245,7 @@
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <span class="timer-pill hidden" id="timerDisplay">45:00</span>
+          <button class="btn btn-sm" id="btnQuizBackHome" title="Quay lại trang chính">← Trang chính</button>
           <button class="theme-btn" id="btnTheme2" style="width:36px; height:36px; font-size:1rem;" title="Đổi giao diện">☀️</button>
           <button class="btn btn-primary btn-sm" id="btnSubmit">Nộp bài</button>
         </div>
@@ -1277,7 +1278,10 @@
           <h1>Kết quả bài làm</h1>
           <p id="resSubtitle">Xem lại chi tiết từng câu và luyện lại câu sai.</p>
         </div>
-        <button class="theme-btn" id="btnTheme3" title="Đổi giao diện">☀️</button>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn btn-sm" id="btnResBackHome" style="height:42px; border-radius:0.9rem;">← Trang chính</button>
+          <button class="theme-btn" id="btnTheme3" title="Đổi giao diện">☀️</button>
+        </div>
       </div>
 
       <div class="card">
@@ -2513,11 +2517,21 @@
       if (wrong.length) startQuiz(wrong);
     };
     $('btnRetryAll').onclick = () => startQuiz(activeQuiz);
-    $('btnBackHome').onclick = () => {
+    function goHome() {
+      clearInterval(timerInterval);
+      $('quizScreen').classList.add('hidden');
       $('resultScreen').classList.add('hidden');
       $('setupScreen').classList.remove('hidden');
+      $('appWrap').classList.remove('wide');
       renderDecks();
+    }
+
+    $('btnQuizBackHome').onclick = async () => {
+      const ok = await uiConfirm('Quay lại trang chính', 'Bạn có chắc muốn thoát bài làm hiện tại về trang chính không?', 'Về trang chính');
+      if (ok) goHome();
     };
+    $('btnResBackHome').onclick = goHome;
+    $('btnBackHome').onclick = goHome;
 
     $('btnRetryWrongBank').onclick = () => {
       const w = getSelectedWrongQuestions();
