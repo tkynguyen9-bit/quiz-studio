@@ -825,6 +825,22 @@
   </div>
   <div id="bgDim"></div>
 
+  <!-- GENERIC CENTERED UI MODAL (replaces browser prompt/confirm) -->
+  <div class="modal-backdrop hidden" id="uiModal">
+    <div class="modal-box">
+      <div class="card-head" style="margin-bottom:10px;">
+        <h2 id="uiModalTitle">Thông báo</h2>
+        <button class="icon-act" id="uiModalClose" title="Đóng">✕</button>
+      </div>
+      <p id="uiModalMsg" style="font-size:0.88rem; color:var(--tx2); white-space:pre-line; margin-bottom:12px;"></p>
+      <input type="text" class="range-input hidden" id="uiModalInput" style="margin-top:0; margin-bottom:14px;" />
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn btn-sm" id="uiModalCancel">Hủy</button>
+        <button class="btn btn-primary btn-sm" id="uiModalOk">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
   <!-- WALLPAPER MODAL -->
   <div class="modal-backdrop hidden" id="bgModal">
     <div class="modal-box">
@@ -1183,6 +1199,46 @@
 
     const $ = (id) => document.getElementById(id);
 
+    // ---- CENTERED UI MODAL HELPERS ----
+    function openUiModal({ title, msg = '', hasInput = false, placeholder = '', defaultVal = '', okText = 'Xác nhận' }) {
+      return new Promise((resolve) => {
+        const modal = $('uiModal'), inp = $('uiModalInput');
+        $('uiModalTitle').textContent = title;
+        $('uiModalMsg').textContent = msg;
+        $('uiModalMsg').classList.toggle('hidden', !msg);
+        $('uiModalOk').textContent = okText;
+        inp.classList.toggle('hidden', !hasInput);
+        inp.placeholder = placeholder;
+        inp.value = defaultVal;
+        modal.classList.remove('hidden');
+
+        const cleanup = (val) => {
+          modal.classList.add('hidden');
+          $('uiModalOk').onclick = null;
+          $('uiModalCancel').onclick = null;
+          $('uiModalClose').onclick = null;
+          modal.onclick = null;
+          inp.onkeydown = null;
+          resolve(val);
+        };
+        $('uiModalOk').onclick = () => cleanup(hasInput ? inp.value : true);
+        $('uiModalCancel').onclick = () => cleanup(hasInput ? null : false);
+        $('uiModalClose').onclick = () => cleanup(hasInput ? null : false);
+        modal.onclick = (e) => { if (e.target === modal) cleanup(hasInput ? null : false); };
+        if (hasInput) {
+          setTimeout(() => { inp.focus(); inp.select(); }, 30);
+          inp.onkeydown = (e) => {
+            if (e.key === 'Enter') cleanup(inp.value);
+            else if (e.key === 'Escape') cleanup(null);
+          };
+        }
+      });
+    }
+    const uiPrompt = (title, msg, placeholder = '', defaultVal = '') =>
+      openUiModal({ title, msg, hasInput: true, placeholder, defaultVal, okText: 'Lưu' });
+    const uiConfirm = (title, msg, okText = 'Đồng ý') =>
+      openUiModal({ title, msg, hasInput: false, okText });
+
     // ---- THEME ----
     function applyTheme(t) {
       document.documentElement.classList.toggle('light', t === 'light');
@@ -1432,8 +1488,8 @@
         };
         const renF = fBox.querySelector('[data-fact="rename"]');
         if (renF) {
-          renF.onclick = () => {
-            const n = prompt('Đổi tên thư mục:', folder.name);
+          renF.onclick = async () => {
+            const n = await uiPrompt('Đổi tên thư mục', 'Nhập tên mới cho thư mục:', 'VD: Kinh tế chính trị...', folder.name);
             if (!n || !n.trim() || n.trim() === folder.name) return;
             const nn = n.trim();
             if (folders.some(f => f.name === nn)) return alert('Tên thư mục đã tồn tại.');
@@ -1444,8 +1500,9 @@
         }
         const delF = fBox.querySelector('[data-fact="del"]');
         if (delF) {
-          delF.onclick = () => {
-            if (!confirm(`Xóa thư mục "${folder.name}"? Các đề bên trong sẽ chuyển về "Chưa phân loại".`)) return;
+          delF.onclick = async () => {
+            const ok = await uiConfirm('Xóa thư mục', `Xóa thư mục "${folder.name}"?\nCác đề bên trong sẽ được chuyển về "Chưa phân loại".`, 'Xóa');
+            if (!ok) return;
             decks.forEach(d => { if (d.folder === folder.name) d.folder = 'Chưa phân loại'; });
             folders = folders.filter(f => f.name !== folder.name);
             saveFolders(); saveDecks(); renderDecks();
@@ -1486,9 +1543,9 @@
               saveDecks();
               updateSummary();
             };
-            row.querySelector('[data-act="move"]').onclick = () => {
+            row.querySelector('[data-act="move"]').onclick = async () => {
               const names = folders.map((f, i) => `${i + 1}. ${f.name}`).join('\n');
-              const pick = prompt(`Chọn tên hoặc số thư mục muốn chuyển "${d.name}" tới:\n${names}`, d.folder || 'Chưa phân loại');
+              const pick = await uiPrompt('Chuyển thư mục', `Nhập tên hoặc số thứ tự thư mục cho "${d.name}":\n${names}`, 'Nhập tên hoặc số...', d.folder || 'Chưa phân loại');
               if (!pick || !pick.trim()) return;
               const p = pick.trim();
               let target = /^\d+$/.test(p) ? folders[parseInt(p, 10) - 1]?.name : p;
@@ -1501,8 +1558,8 @@
               saveDecks();
               renderDecks();
             };
-            row.querySelector('[data-act="rename"]').onclick = () => {
-              const n = prompt('Đổi tên bộ đề:', d.name);
+            row.querySelector('[data-act="rename"]').onclick = async () => {
+              const n = await uiPrompt('Đổi tên bộ đề', 'Nhập tên mới cho bộ đề:', 'Tên bộ đề...', d.name);
               if (n && n.trim()) { d.name = n.trim(); saveDecks(); renderDecks(); }
             };
             row.querySelector('[data-act="docx"]').onclick = () => exportToDocx(d.name, d.questions);
@@ -2171,8 +2228,8 @@
 
     // ---- EVENTS ----
     $('btnUpload').onclick = () => { uploadTargetFolder = 'Chưa phân loại'; $('fileInput').click(); };
-    $('btnNewFolder').onclick = () => {
-      const name = prompt('Nhập tên thư mục / môn học mới (VD: Kinh tế chính trị, Pháp luật đại cương...):');
+    $('btnNewFolder').onclick = async () => {
+      const name = await uiPrompt('📁 Tạo thư mục / môn học mới', 'Nhập tên môn học hoặc khay đề mới:', 'VD: Kinh tế chính trị, Pháp luật đại cương...');
       if (!name || !name.trim()) return;
       const n = name.trim();
       if (folders.some(f => f.name === n)) return alert('Thư mục này đã tồn tại.');
@@ -2180,8 +2237,8 @@
       saveFolders();
       renderDecks();
     };
-    $('btnDriveLink').onclick = () => {
-      const link = prompt('Dán link Google Drive / Google Docs / Google Sheets (đã bật chia sẻ công khai):');
+    $('btnDriveLink').onclick = async () => {
+      const link = await uiPrompt('☁️ Nạp từ Google Drive / Docs', 'Dán link chia sẻ công khai (Google Drive, Google Docs hoặc Google Sheets):', 'https://drive.google.com/...');
       if (link) importFromDriveUrl(link);
     };
     $('fileInput').onchange = (e) => { if (e.target.files.length) handleFiles(e.target.files); e.target.value = ''; };
@@ -2211,9 +2268,12 @@
     $('btnPrev').onclick = () => { if (curIdx > 0) { curIdx--; renderQuestion(); renderPalettes(); } };
     $('btnNext').onclick = () => { if (curIdx < activeQuiz.length - 1) { curIdx++; renderQuestion(); renderPalettes(); } };
     $('btnFlag').onclick = () => { activeQuiz[curIdx].flagged = !activeQuiz[curIdx].flagged; renderQuestion(); renderPalettes(); };
-    $('btnSubmit').onclick = () => {
+    $('btnSubmit').onclick = async () => {
       const left = activeQuiz.filter(q => q.selected < 0).length;
-      if (left > 0 && !confirm(`Còn ${left} câu chưa trả lời. Bạn có chắc muốn nộp bài không?`)) return;
+      if (left > 0) {
+        const ok = await uiConfirm('Nộp bài', `Còn ${left} câu chưa trả lời. Bạn có chắc muốn nộp bài không?`, 'Nộp bài');
+        if (!ok) return;
+      }
       finishQuiz();
     };
 
