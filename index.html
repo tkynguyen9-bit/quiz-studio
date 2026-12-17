@@ -1029,6 +1029,83 @@
     </div>
   </div>
 
+  <!-- SETTINGS MODAL -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="card-head" style="margin-bottom:8px;">
+        <h2>⚙️ Cài đặt làm bài</h2>
+        <button class="icon-act" id="btnCloseSettings" title="Đóng">✕</button>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>Số câu muốn làm</strong>
+          <small>Lấy ngẫu nhiên hoặc theo thứ tự</small>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <select id="optLimitSelect" class="num-input" style="width:auto; margin-right:0; text-align:left; padding:6px 10px;">
+            <option value="all">Tất cả</option>
+            <option value="10">10 câu</option>
+            <option value="20">20 câu</option>
+            <option value="30">30 câu</option>
+            <option value="40">40 câu</option>
+            <option value="50">50 câu</option>
+            <option value="60">60 câu</option>
+            <option value="100">100 câu</option>
+            <option value="custom">Tự nhập</option>
+          </select>
+          <input type="number" class="num-input hidden" id="optLimitCustom" min="1" max="9999" value="25" style="margin-right:0;" />
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>Đảo thứ tự câu hỏi</strong>
+          <small>Xáo trộn ngẫu nhiên các câu</small>
+        </div>
+        <label class="switch"><input type="checkbox" id="optShuffleQ" checked /><span class="slider"></span></label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>Đảo thứ tự đáp án</strong>
+          <small>Xáo trộn vị trí A, B, C, D</small>
+        </div>
+        <label class="switch"><input type="checkbox" id="optShuffleA" checked /><span class="slider"></span></label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>Hiện đúng/sai ngay</strong>
+          <small>Chấm ngay và khóa câu vừa chọn</small>
+        </div>
+        <label class="switch"><input type="checkbox" id="optInstant" checked /><span class="slider"></span></label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>Bỏ qua câu thiếu đáp án</strong>
+          <small>Chỉ lấy câu đã có đáp án đúng</small>
+        </div>
+        <label class="switch"><input type="checkbox" id="optSkipNoAns" checked /><span class="slider"></span></label>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-info">
+          <strong>Đồng hồ đếm ngược</strong>
+          <small>Tự động nộp khi hết giờ</small>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <input type="number" class="num-input" id="optMinutes" min="1" max="300" value="45" style="margin-right:0;" />
+          <span style="font-size:0.84rem; color:var(--muted);">phút</span>
+          <label class="switch"><input type="checkbox" id="optTimer" /><span class="slider"></span></label>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-full" id="btnDoneSettings" style="margin-top:14px;">Xong</button>
+    </div>
+  </div>
+
   <!-- WALLPAPER MODAL -->
   <div class="modal-backdrop hidden" id="bgModal">
     <div class="modal-box">
@@ -1093,6 +1170,7 @@
           <button class="btn btn-sm hidden" id="btnGoogleSyncNow" style="height:42px; border-radius:0.9rem;" title="Đồng bộ dữ liệu lên Google Drive">🔄 Đồng bộ</button>
           <button class="btn btn-sm hidden" id="btnGoogleLogout" style="height:42px; border-radius:0.9rem;">Đăng xuất</button>
           <button class="icon-act hidden" id="btnSetGoogleClient" title="Cài đặt Google Client ID">⚙</button>
+          <button class="theme-btn" id="btnOpenSettings" title="Cài đặt làm bài">⚙️</button>
           <button class="theme-btn" id="btnBg1" title="Đổi ảnh / video nền">🖼️</button>
           <button class="theme-btn" id="btnTheme1" title="Đổi giao diện Sáng / Tối">☀️</button>
         </div>
@@ -1127,8 +1205,14 @@
 
             <div id="parseStatus" class="hidden" style="margin-top:12px; font-size:0.86rem; color:var(--ac);"></div>
             <div class="summary-line" id="selectionSummary">Sẽ có 0 câu từ 0 file đã chọn.</div>
+            <div style="display:flex; gap:10px; margin-top:14px;">
+              <button class="btn btn-primary btn-full" id="btnStart" style="flex:1;">Bắt đầu làm bài</button>
+              <button class="btn" id="btnOpenSettings2" title="Cài đặt làm bài" style="padding:0 16px;">⚙️ Cài đặt</button>
+            </div>
           </div>
+        </div>
 
+        <div class="setup-right">
           <!-- CARD 2: WRONG QUESTIONS BANK -->
           <div class="card" id="wrongBankCard" style="border-left: 3px solid var(--no); margin-bottom:0;">
             <div class="card-head" style="margin-bottom:8px;">
@@ -1150,82 +1234,6 @@
               <input type="text" class="range-input" id="wrongSearch" style="margin-top:0; margin-bottom:12px;" placeholder="Tìm kiếm nhanh trong các câu đã sai..." />
               <div id="wrongBankList" style="max-height:420px; overflow-y:auto; padding-right:4px;"></div>
             </div>
-          </div>
-        </div>
-
-        <div class="setup-right">
-          <!-- CARD 3: QUIZ SETTINGS -->
-          <div class="card">
-            <div class="card-head">
-              <h2>Tuỳ chọn làm bài</h2>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-info">
-                <strong>Số câu muốn làm</strong>
-                <small>Lấy ngẫu nhiên hoặc theo thứ tự</small>
-              </div>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <select id="optLimitSelect" class="num-input" style="width:auto; margin-right:0; text-align:left; padding:6px 10px;">
-                  <option value="all">Tất cả</option>
-                  <option value="10">10 câu</option>
-                  <option value="20">20 câu</option>
-                  <option value="30">30 câu</option>
-                  <option value="40">40 câu</option>
-                  <option value="50">50 câu</option>
-                  <option value="60">60 câu</option>
-                  <option value="100">100 câu</option>
-                  <option value="custom">Tự nhập</option>
-                </select>
-                <input type="number" class="num-input hidden" id="optLimitCustom" min="1" max="9999" value="25" style="margin-right:0;" />
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-info">
-                <strong>Đảo thứ tự câu hỏi</strong>
-                <small>Xáo trộn ngẫu nhiên các câu</small>
-              </div>
-              <label class="switch"><input type="checkbox" id="optShuffleQ" checked /><span class="slider"></span></label>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-info">
-                <strong>Đảo thứ tự đáp án</strong>
-                <small>Xáo trộn vị trí A, B, C, D</small>
-              </div>
-              <label class="switch"><input type="checkbox" id="optShuffleA" checked /><span class="slider"></span></label>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-info">
-                <strong>Hiện đúng/sai ngay</strong>
-                <small>Chấm ngay và khóa câu vừa chọn</small>
-              </div>
-              <label class="switch"><input type="checkbox" id="optInstant" checked /><span class="slider"></span></label>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-info">
-                <strong>Bỏ qua câu thiếu đáp án</strong>
-                <small>Chỉ lấy câu đã có đáp án đúng</small>
-              </div>
-              <label class="switch"><input type="checkbox" id="optSkipNoAns" checked /><span class="slider"></span></label>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-info">
-                <strong>Đồng hồ đếm ngược</strong>
-                <small>Tự động nộp khi hết giờ</small>
-              </div>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <input type="number" class="num-input" id="optMinutes" min="1" max="300" value="45" style="margin-right:0;" />
-                <span style="font-size:0.84rem; color:var(--muted);">phút</span>
-                <label class="switch"><input type="checkbox" id="optTimer" /><span class="slider"></span></label>
-              </div>
-            </div>
-
-            <button class="btn btn-primary btn-full" id="btnStart" style="margin-top:16px;">Bắt đầu làm bài</button>
           </div>
         </div>
       </div>
@@ -2813,6 +2821,15 @@
       $('editorModal').classList.add('hidden');
       renderDecks();
     };
+
+    // ---- SETTINGS MODAL EVENTS ----
+    const openSettings = () => $('settingsModal').classList.remove('hidden');
+    const closeSettings = () => $('settingsModal').classList.add('hidden');
+    $('btnOpenSettings').onclick = openSettings;
+    $('btnOpenSettings2').onclick = openSettings;
+    $('btnCloseSettings').onclick = closeSettings;
+    $('btnDoneSettings').onclick = closeSettings;
+    $('settingsModal').onclick = (e) => { if (e.target === $('settingsModal')) closeSettings(); };
 
     // ---- WALLPAPER EVENTS ----
     $('btnBg1').onclick = () => $('bgModal').classList.remove('hidden');
