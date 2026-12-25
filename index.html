@@ -17,6 +17,7 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="questions.js"></script>
   <script src="questions_300.js"></script>
+  <script src="questions_ch3.js"></script>
   <style>
     :root {
       --bg: #0e1322;
@@ -1665,6 +1666,17 @@
           name: 'Triết 300 câu có đáp án',
           folder: 'Triết học',
           questions: preloadedOverrides['default-triet-hoc-300'] || window.PRELOADED_QUESTIONS_300,
+          selected: false,
+          range: '',
+          preloaded: true
+        });
+      }
+      if (Array.isArray(window.PRELOADED_QUESTIONS_CH3) && window.PRELOADED_QUESTIONS_CH3.length > 0) {
+        decks.push({
+          id: 'default-triet-hoc-ch3',
+          name: 'Triết học Mác – Lênin (Chương 3 - IUH)',
+          folder: 'Triết học',
+          questions: preloadedOverrides['default-triet-hoc-ch3'] || window.PRELOADED_QUESTIONS_CH3,
           selected: false,
           range: '',
           preloaded: true
